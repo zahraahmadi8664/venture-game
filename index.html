@@ -158,7 +158,10 @@
             1
           </div>
           <div>
-            <div class="text-xs text-white/80 font-medium">نوبت بازیکن فعلی:</div>
+            <div class="text-xs text-white/80 font-medium flex items-center gap-2">
+              <span>نوبت بازیکن فعلی:</span>
+              <span id="jailCardIndicator" class="hidden px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-bold text-[10px] shadow">📜 کارت آزادی دارد</span>
+            </div>
             <h2 id="activePlayerName" class="text-xl sm:text-2xl font-black text-white tracking-wide">
               بازیکن شماره ۱
             </h2>
@@ -216,19 +219,29 @@
           <!-- Board Interactive Overlay for Tokens and Ownership -->
           <div id="boardOverlay" class="board-overlay">
             <!-- Active tile highlight -->
-            <div id="tileHighlight" class="tile-highlight hidden"></div>
+            <div id="tileHighlight" class="tile-highlight hidden" title="برای عملیات روی این زمین کلیک کنید"></div>
             <!-- Dynamic tokens and property flags rendered here -->
           </div>
         </div>
 
-        <!-- Current Tile Info Bar -->
-        <div id="tileInfoBar" class="w-full max-w-[680px] mt-3 glass-panel p-3 rounded-xl flex items-center justify-between text-xs sm:text-sm">
-          <div class="flex items-center gap-2">
+        <!-- Current Tile Info Bar with Quick Action Buttons -->
+        <div id="tileInfoBar" class="w-full max-w-[680px] mt-3 glass-panel p-3 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 flex-wrap">
             <span class="text-slate-400">موقعیت مهره:</span>
-            <span id="currentTileBadge" class="font-bold text-amber-400">خانه شروع (Go)</span>
+            <span id="currentTileBadge" class="font-bold text-amber-400 cursor-pointer underline decoration-dotted" title="برای خرید یا فروش روی این زمین کلیک کنید">خانه شروع (Go)</span>
+            <span id="currentTileOwnerBadge" class="text-slate-400"></span>
           </div>
-          <div id="currentTileOwnerBadge" class="text-slate-400">
-            وضعیت: آزاد برای خرید
+
+          <!-- Quick Action Buttons for Land Operation before ending turn -->
+          <div class="flex items-center gap-2">
+            <button id="btnTileActionBuy" type="button" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition items-center gap-1.5 animate-pulse">
+              <span>🛍️</span>
+              <span>خرید این زمین</span>
+            </button>
+            <button id="btnTileActionSell" type="button" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-md transition items-center gap-1.5">
+              <span>🏷️</span>
+              <span>فروش مجدد (۱۰٪ کسر)</span>
+            </button>
           </div>
         </div>
 
@@ -352,7 +365,48 @@
   </div>
 
 
-  <!-- ۲. INSUFFICIENT FUNDS ALERT MODAL (صدای بوق میاد و میگه شما پول ندارید آیا میخواید وام بگیرید یا نه) -->
+  <!-- ۲. SELL PROPERTY MODAL (فروش مجدد زمین به بانک با ۱۰ درصد قیمت کمتر) -->
+  <div id="modalSellProperty" class="modal-overlay hidden">
+    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-rose-500/40 shadow-2xl bg-slate-900">
+      <div class="w-14 h-14 rounded-full bg-rose-500/20 text-rose-400 text-3xl flex items-center justify-center mx-auto mb-3 border border-rose-500/30">
+        🏷️
+      </div>
+      <div class="text-xs font-bold text-slate-400 mb-1">فروش مجدد ملک به بانک</div>
+      <h3 id="sellLandName" class="text-xl font-black text-white mb-2">خیابان سان</h3>
+      <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+        طبق قوانین بازی، در صورت فروش مجدد ملک، <strong class="text-rose-400">۱۰ درصد کمتر</strong> از قیمت ارزش ملک دریافت خواهید کرد:
+      </p>
+
+      <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 space-y-2 mb-5 text-xs text-slate-300">
+        <div class="flex justify-between">
+          <span class="text-slate-400">قیمت اسمی ملک:</span>
+          <span id="sellOriginalPrice" class="font-bold text-slate-200 dir-ltr">$60,000</span>
+        </div>
+        <div class="flex justify-between text-rose-400">
+          <span>کسر ۱۰٪ کارمزد فروش:</span>
+          <span id="sellDeductionPrice" class="font-bold dir-ltr">-$6,000</span>
+        </div>
+        <div class="pt-2 border-t border-slate-800 flex justify-between items-center text-sm">
+          <span class="font-bold text-amber-300">مبلغ دریافتی خالص:</span>
+          <span id="sellPayoutPrice" class="font-black text-emerald-400 text-base dir-ltr">$54,000</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btnConfirmSell" type="button"
+          class="py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm shadow-lg shadow-rose-600/30 transition active:scale-95">
+          فروش به بانک
+        </button>
+        <button id="btnCancelSell" type="button"
+          class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition">
+          انصراف
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ۳. INSUFFICIENT FUNDS ALERT MODAL (صدای بوق میاد و میگه شما پول ندارید آیا میخواید وام بگیرید یا نه) -->
   <div id="modalNoMoney" class="modal-overlay hidden">
     <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-red-500/50 shadow-2xl bg-slate-900">
       <div class="w-16 h-16 rounded-full bg-red-500/20 text-red-400 text-3xl flex items-center justify-center mx-auto mb-4 border border-red-500/40">
@@ -380,7 +434,7 @@
   </div>
 
 
-  <!-- ۳. LOAN INPUT MODAL (مبلغ مورد نظر وام تا سقف ۲۰ هزار دلار، با بررسی سقف و بوق اخطار) -->
+  <!-- ۴. LOAN INPUT MODAL (مبلغ مورد نظر وام تا سقف ۲۰ هزار دلار، با بررسی سقف و بوق اخطار) -->
   <div id="modalLoanInput" class="modal-overlay hidden">
     <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-amber-500/50 shadow-2xl bg-slate-900">
       <div class="w-14 h-14 rounded-full bg-amber-500/20 text-amber-400 text-2xl flex items-center justify-center mx-auto mb-3 border border-amber-500/40">
@@ -433,7 +487,7 @@
   </div>
 
 
-  <!-- ۴. CHANCE & LUCK CARD MODAL -->
+  <!-- ۵. CHANCE & LUCK CARD MODAL -->
   <div id="modalCardEvent" class="modal-overlay hidden">
     <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border shadow-2xl bg-slate-900" id="cardEventBorder">
       <div id="cardEventBadge" class="w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center text-3xl">
@@ -457,7 +511,7 @@
   </div>
 
 
-  <!-- ۵. RENT PAYMENT MODAL (پرداخت کرایه به صاحب ملک) -->
+  <!-- ۶. RENT PAYMENT MODAL (پرداخت کرایه به صاحب ملک) -->
   <div id="modalRentPayment" class="modal-overlay hidden">
     <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-amber-500/40 shadow-2xl bg-slate-900">
       <div class="w-16 h-16 rounded-full bg-amber-500/20 text-amber-400 text-3xl flex items-center justify-center mx-auto mb-3 border border-amber-500/30">
@@ -480,7 +534,7 @@
   </div>
 
 
-  <!-- ۶. BANKER & ASSETS DRAWER MODAL -->
+  <!-- ۷. BANKER & ASSETS DRAWER MODAL -->
   <div id="modalBanker" class="modal-overlay hidden">
     <div class="glass-panel max-w-2xl w-full max-h-[85vh] rounded-2xl p-6 flex flex-col border border-slate-700 shadow-2xl bg-slate-900">
       <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">

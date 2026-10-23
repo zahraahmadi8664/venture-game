@@ -107,6 +107,22 @@ body {
   pointer-events: none;
 }
 
+/* Interactive Tile Hotspot (Clickable regions) */
+.tile-hotspot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 8px;
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 12;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tile-hotspot:hover {
+  background-color: rgba(251, 191, 36, 0.25);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.4);
+}
+
 /* Player Token (مهره بازی) */
 .player-token {
   position: absolute;
@@ -124,6 +140,8 @@ body {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5), 0 0 12px currentColor;
   transition: left 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), transform 0.2s ease;
   z-index: 20;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 @media (max-width: 640px) {
@@ -138,25 +156,26 @@ body {
 /* Active Tile Highlight */
 .tile-highlight {
   position: absolute;
-  width: 7.8%;
-  height: 12.5%;
+  width: 8.2%;
+  height: 13%;
   transform: translate(-50%, -50%);
-  border-radius: 6px;
-  border: 2px solid #fbbf24;
-  box-shadow: 0 0 16px #fbbf24, inset 0 0 12px rgba(251, 191, 36, 0.4);
-  pointer-events: none;
+  border-radius: 8px;
+  border: 2.5px solid #fbbf24;
+  box-shadow: 0 0 18px #fbbf24, inset 0 0 12px rgba(251, 191, 36, 0.45);
+  pointer-events: auto;
+  cursor: pointer;
   animation: pulseHighlight 1.5s infinite;
   z-index: 15;
 }
 
 @keyframes pulseHighlight {
   0%, 100% {
-    opacity: 0.9;
+    opacity: 0.95;
     transform: translate(-50%, -50%) scale(1);
   }
   50% {
-    opacity: 0.4;
-    transform: translate(-50%, -50%) scale(1.08);
+    opacity: 0.5;
+    transform: translate(-50%, -50%) scale(1.06);
   }
 }
 
@@ -170,6 +189,7 @@ body {
   border: 1.5px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0,0,0,0.6);
   z-index: 10;
+  pointer-events: none;
 }
 
 /* 3D Dice Styling & Animation */

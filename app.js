@@ -5,8 +5,8 @@
   // --- STATE ---
   let gameTiles = JSON.parse(JSON.stringify(window.GAME_DATA.DEFAULT_TILES));
   let players = [
-    { id: 1, name: "بازیکن شماره ۱", color: "#10b981", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false },
-    { id: 2, name: "بازیکن شماره ۲", color: "#3b82f6", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false }
+    { id: 1, name: "بازیکن شماره ۱", color: "#10b981", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailCards: 0 },
+    { id: 2, name: "بازیکن شماره ۲", color: "#3b82f6", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailCards: 0 }
   ];
   let startingCash = 1000000;
   let turnOrder = [1, 2]; // Player IDs in turn order
@@ -15,9 +15,10 @@
   let isRolling = false;
   let diceRolled = false;
   let pendingPurchaseTile = null;
+  let pendingSellTile = null;
   let pendingRentData = null;
 
-  // DOM Elements
+  // DOM Elements - Setup View
   const setupView = document.getElementById('setupView');
   const gameView = document.getElementById('gameView');
   const propertyPricesList = document.getElementById('propertyPricesList');
@@ -30,16 +31,19 @@
   const btnResetPrices = document.getElementById('btnResetPrices');
   const btnDoublePrices = document.getElementById('btnDoublePrices');
 
-  // Game View Elements
+  // DOM Elements - Game View
   const turnHeader = document.getElementById('turnHeader');
   const activePlayerAvatar = document.getElementById('activePlayerAvatar');
   const activePlayerName = document.getElementById('activePlayerName');
   const activePlayerCash = document.getElementById('activePlayerCash');
   const activePlayerDebt = document.getElementById('activePlayerDebt');
+  const jailCardIndicator = document.getElementById('jailCardIndicator');
   const boardOverlay = document.getElementById('boardOverlay');
   const tileHighlight = document.getElementById('tileHighlight');
   const currentTileBadge = document.getElementById('currentTileBadge');
   const currentTileOwnerBadge = document.getElementById('currentTileOwnerBadge');
+  const btnTileActionBuy = document.getElementById('btnTileActionBuy');
+  const btnTileActionSell = document.getElementById('btnTileActionSell');
   const diceArea = document.getElementById('diceArea');
   const die1Face = document.getElementById('die1Face');
   const die2Face = document.getElementById('die2Face');
@@ -56,13 +60,21 @@
   const btnOpenBanker = document.getElementById('btnOpenBanker');
   const btnManualLoan = document.getElementById('btnManualLoan');
 
-  // Modals Elements
+  // DOM Elements - Modals
   const modalLandPurchase = document.getElementById('modalLandPurchase');
   const landCardColorBar = document.getElementById('landCardColorBar');
   const landCardName = document.getElementById('landCardName');
   const landCardPrice = document.getElementById('landCardPrice');
   const btnLandBuy = document.getElementById('btnLandBuy');
   const btnLandPass = document.getElementById('btnLandPass');
+
+  const modalSellProperty = document.getElementById('modalSellProperty');
+  const sellLandName = document.getElementById('sellLandName');
+  const sellOriginalPrice = document.getElementById('sellOriginalPrice');
+  const sellDeductionPrice = document.getElementById('sellDeductionPrice');
+  const sellPayoutPrice = document.getElementById('sellPayoutPrice');
+  const btnConfirmSell = document.getElementById('btnConfirmSell');
+  const btnCancelSell = document.getElementById('btnCancelSell');
 
   const modalNoMoney = document.getElementById('modalNoMoney');
   const btnNoMoneyTakeLoan = document.getElementById('btnNoMoneyTakeLoan');
@@ -120,6 +132,12 @@
     row.className = highlight ? 'text-amber-400 font-bold border-r-2 border-amber-400 pr-2' : 'text-slate-300';
     row.innerHTML = `<span class="text-slate-500 text-[10px] ml-1">[${time}]</span> ${message}`;
     gameLogList.insertBefore(row, gameLogList.firstChild);
+  }
+
+  // Current active player object
+  function getActivePlayer() {
+    const id = turnOrder[currentTurnIndex];
+    return players.find(p => p.id === id) || players[0];
   }
 
   // ----------------------------------------------------
@@ -372,6 +390,7 @@
       p.position = 0;
       p.properties = [];
       p.inJail = false;
+      p.jailCards = 0;
     });
 
     // Start turn with first player in order
@@ -386,7 +405,8 @@
     // Play welcome sound
     window.gameAudio.playCashChime();
 
-    // Render game board and state
+    // Render game board, hotspots, and state
+    renderBoardHotspots();
     updateActivePlayerDisplay();
     renderBoardTokens();
     renderBoardOwnerMarkers();
@@ -397,15 +417,29 @@
     addGameLog(`🎲 نوبت اول متعلق به ${getActivePlayer().name} است.`);
   });
 
-  // Current active player object
-  function getActivePlayer() {
-    const id = turnOrder[currentTurnIndex];
-    return players.find(p => p.id === id) || players[0];
+  // Render clickable hotspots on board tiles
+  function renderBoardHotspots() {
+    boardOverlay.querySelectorAll('.tile-hotspot').forEach(el => el.remove());
+
+    gameTiles.forEach(tile => {
+      const spot = document.createElement('div');
+      spot.className = 'tile-hotspot';
+      spot.style.left = `${tile.x}%`;
+      spot.style.top = `${tile.y}%`;
+      spot.style.width = '7.8%';
+      spot.style.height = '12.5%';
+      spot.dataset.tileId = tile.id;
+      spot.title = `${tile.faName} (${tile.name})`;
+
+      spot.addEventListener('click', () => {
+        handleTileClick(tile.id);
+      });
+
+      boardOverlay.appendChild(spot);
+    });
   }
 
   // Update dynamic theme and player card
-  // Requirement:
-  // "وقتی که مثلاً نوشته بودیم بازیکن شماره سه نفر اول شروع کنه وقتی اپلای رو میزنیم صفحه رنگی که اون بازیکن انتخاب کرده میشه کل صفحه و مینویسه بازیکن شماره ۳"
   function updateActivePlayerDisplay() {
     const player = getActivePlayer();
     if (!player) return;
@@ -418,20 +452,52 @@
     activePlayerCash.textContent = formatMoney(player.cash);
     activePlayerDebt.textContent = formatMoney(player.debt);
 
+    // Jail card indicator
+    if (player.jailCards > 0) {
+      jailCardIndicator.classList.remove('hidden');
+      jailCardIndicator.textContent = `📜 ${player.jailCards} کارت آزادی`;
+    } else {
+      jailCardIndicator.classList.add('hidden');
+    }
+
     // Update current tile badge
     const tile = gameTiles[player.position];
     currentTileBadge.textContent = `${tile.faName} (${tile.name})`;
 
-    // Check ownership of current tile
+    // Check ownership and configure quick action buttons
+    // User request:
+    // "تا وقتی که بازیکن پایان نوبت و نوبت نفر بعدی رو نزده بعد از پرتاب تاس یا اتمام نوبت را نزده میتونه روی زمینی که روش هست کلیک کنه و دوباره بفروشد اما با ۱۰ درصد قیمت کمتر یا اینکه اگر وام گرفته و پول نداشته و وام گرفته ولی زمین رو نخریده بتونه رو زمینی که روش هست کلیک کنه و خریدن رو بزنه"
     if (tile.type === 'property') {
       const owner = players.find(p => p.properties.includes(tile.id));
+
       if (owner) {
-        currentTileOwnerBadge.innerHTML = `<span style="color: ${owner.color}; font-weight: bold;">مالک: ${owner.name}</span>`;
+        if (owner.id === player.id) {
+          currentTileOwnerBadge.innerHTML = `<span class="text-emerald-400 font-bold">ملک شماست</span>`;
+          btnTileActionSell.classList.remove('hidden');
+          btnTileActionSell.classList.add('flex');
+          btnTileActionBuy.classList.add('hidden');
+          btnTileActionBuy.classList.remove('flex');
+        } else {
+          currentTileOwnerBadge.innerHTML = `<span style="color: ${owner.color}; font-weight: bold;">مالک: ${owner.name}</span>`;
+          btnTileActionSell.classList.add('hidden');
+          btnTileActionSell.classList.remove('flex');
+          btnTileActionBuy.classList.add('hidden');
+          btnTileActionBuy.classList.remove('flex');
+        }
       } else {
-        currentTileOwnerBadge.innerHTML = `<span class="text-emerald-400">آزاد برای خرید: ${formatMoney(tile.defaultPrice)}</span>`;
+        // Unowned property: Player can buy it anytime before ending turn!
+        currentTileOwnerBadge.innerHTML = `<span class="text-emerald-400">آزاد: ${formatMoney(tile.defaultPrice)}</span>`;
+        btnTileActionBuy.classList.remove('hidden');
+        btnTileActionBuy.classList.add('flex');
+        btnTileActionSell.classList.add('hidden');
+        btnTileActionSell.classList.remove('flex');
       }
     } else {
-      currentTileOwnerBadge.textContent = `نوع کاشی: ویژه`;
+      currentTileOwnerBadge.textContent = `کاشی ویژه`;
+      btnTileActionBuy.classList.add('hidden');
+      btnTileActionBuy.classList.remove('flex');
+      btnTileActionSell.classList.add('hidden');
+      btnTileActionSell.classList.remove('flex');
     }
 
     // Highlight on board
@@ -477,7 +543,7 @@
         token.id = `token-player-${p.id}`;
         token.style.backgroundColor = p.color;
         token.textContent = p.id;
-        token.title = `${p.name} (موجودی: ${formatMoney(p.cash)})`;
+        token.title = `${p.name} (موجودی: ${formatMoney(p.cash)}) - برای عملیات کلیک کنید`;
 
         // Small offset if multiple players share tile
         const offsetX = (idx % 2 === 0 ? -1 : 1) * (idx > 0 ? 1.2 : 0);
@@ -485,6 +551,12 @@
 
         token.style.left = `calc(${tile.x}% + ${offsetX * 8}px)`;
         token.style.top = `calc(${tile.y}% + ${offsetY * 8}px)`;
+
+        // Clicking token triggers tile interaction for active player
+        token.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleTileClick(pos);
+        });
 
         boardOverlay.appendChild(token);
       });
@@ -532,6 +604,7 @@
             <div class="font-bold text-slate-200 flex items-center gap-1">
               <span>${p.name}</span>
               ${isActive ? '<span class="text-emerald-400 font-extrabold text-[10px]">● نوبت</span>' : ''}
+              ${p.jailCards > 0 ? `<span class="text-amber-400 font-bold text-[10px]" title="دارای کارت آزادی">📜×${p.jailCards}</span>` : ''}
             </div>
             <div class="text-[10px] text-slate-400">املاک: ${p.properties.length} عدد ${p.debt > 0 ? `| وام: ${formatMoney(p.debt)}` : ''}</div>
           </div>
@@ -544,6 +617,72 @@
       miniPlayersList.appendChild(card);
     });
   }
+
+  // ----------------------------------------------------
+  // INTERACTION WITH TILES (BUYING OR SELLING BEFORE ENDING TURN)
+  // ----------------------------------------------------
+  function handleTileClick(tileId) {
+    const player = getActivePlayer();
+    if (!player) return;
+
+    // Interaction is primarily focused on the tile the player is currently standing on!
+    const currentTile = gameTiles[player.position];
+
+    // If clicked on current tile (or if clicked on any tile owned by active player):
+    if (tileId === player.position) {
+      if (currentTile.type === 'property') {
+        const owner = players.find(p => p.properties.includes(currentTile.id));
+        if (!owner) {
+          // Unowned: open purchase modal so player can buy (even after getting loan)
+          openLandPurchaseModal(currentTile);
+        } else if (owner.id === player.id) {
+          // Owned by active player: open sell modal with 10% discount!
+          openSellPropertyModal(currentTile);
+        } else {
+          showToast(`این ملک متعلق به ${owner.name} است.`, '🏠');
+        }
+      } else {
+        showToast(`شما روی کاشی ${currentTile.faName} قرار دارید.`, 'ℹ️');
+      }
+    } else {
+      // Clicked on a different tile on the board
+      const clickedTile = gameTiles[tileId];
+      if (clickedTile.type === 'property') {
+        const owner = players.find(p => p.properties.includes(clickedTile.id));
+        if (owner && owner.id === player.id) {
+          // Active player can also sell any of their owned properties during their turn!
+          openSellPropertyModal(clickedTile);
+        } else if (owner) {
+          showToast(`ملک ${clickedTile.name} متعلق به ${owner.name} است (ارزش: ${formatMoney(clickedTile.defaultPrice)})`, 'ℹ️');
+        } else {
+          showToast(`ملک ${clickedTile.name} آزاد است (قیمت: ${formatMoney(clickedTile.defaultPrice)})`, 'ℹ️');
+        }
+      }
+    }
+  }
+
+  // Current Tile Badge & Highlight click handlers
+  tileHighlight.addEventListener('click', () => {
+    const player = getActivePlayer();
+    if (player) handleTileClick(player.position);
+  });
+
+  currentTileBadge.addEventListener('click', () => {
+    const player = getActivePlayer();
+    if (player) handleTileClick(player.position);
+  });
+
+  // Action button: Buy
+  btnTileActionBuy.addEventListener('click', () => {
+    const player = getActivePlayer();
+    if (player) openLandPurchaseModal(gameTiles[player.position]);
+  });
+
+  // Action button: Sell
+  btnTileActionSell.addEventListener('click', () => {
+    const player = getActivePlayer();
+    if (player) openSellPropertyModal(gameTiles[player.position]);
+  });
 
   // ----------------------------------------------------
   // DICE ROLLING & TOKEN ANIMATION
@@ -648,17 +787,15 @@
   }
 
   // Handle Passing GO (عبور از خط گو)
-  // Requirement:
-  // "و هر بار که در گوشی مهره اون بازیکنی که وام گرفته بود از خط گو رد شد به صورت خودکار بازی از حسابش ۵۰۰۰ دلار دریافت کنه و همینجوری ادامه بده تا کل وام پرداخت شه یعنی اگر مبلغ وامی که دریافت کرد ۲۰ هزار دلار بود باید ۴ بار که از خط گو رد شد پرداخت وامش تموم شده باشه و اگر ۱۰ هزار دلار وام گرفته بود یعنی دو بار باید از خط گو رد شه تا وامش تموم شه"
   function handlePassGo(player) {
     window.gameAudio.playGoPass();
 
     // Passing GO gives standard reward
-    const goReward = 20000;
+    const goReward = Math.round(startingCash * 0.05); // 5% of starting cash
     player.cash += goReward;
     addGameLog(`🏁 ${player.name} از خط شروع (GO) عبور کرد و ${formatMoney(goReward)} پاداش گرفت.`);
 
-    // Loan repayment check
+    // Loan repayment check (کسر خودکار ۵,۰۰۰ دلار قسط وام)
     if (player.debt > 0) {
       const repaymentAmount = Math.min(5000, player.debt);
       player.cash -= repaymentAmount;
@@ -682,11 +819,9 @@
 
       if (!owner) {
         // Unowned: Show the White Card Land Purchase Modal!
-        // Requirement:
-        // "روی هر زمینی که میتونه بخره اگر فرود اومد صفحه سفید چیه و بنویسه (اسم اون زمینی) و بعد زیرش دو تا دکمه داره خریدن نخریدن ه زیر این دو تا دکمه قیمت اون زمینی که در صفحه اول اول مشخص شده میاد"
         openLandPurchaseModal(tile);
       } else if (owner.id === player.id) {
-        showToast(`شما در ملک خودتان (${tile.name}) هستید.`, '🏠');
+        showToast(`شما در ملک خودتان (${tile.name}) هستید. می‌توانید قبل از پایان نوبت آن را بفروشید.`, '🏠');
       } else {
         // Owned by another player: Pay Rent!
         handleRentPayment(player, owner, tile);
@@ -702,13 +837,7 @@
     }
     // 4. Go To Jail Tile
     else if (tile.type === 'gotojail') {
-      window.gameAudio.playBuzzer();
-      showToast(`${player.name} به زندان منتقل شد!`, '🚨');
-      addGameLog(`🚨 ${player.name} به زندان هدایت شد.`, true);
-      player.position = 10; // Just visiting / Jail tile
-      player.inJail = true;
-      renderBoardTokens();
-      updateActivePlayerDisplay();
+      handleGoToJail(player);
     }
     // 5. Checkpoint / Just Visiting
     else if (tile.type === 'checkpoint') {
@@ -716,6 +845,26 @@
     } else if (tile.type === 'jail') {
       showToast('منطقه زندان: شما در حال ملاقات هستید.', '👀');
     }
+  }
+
+  // Handle going to jail with jail-free card check
+  function handleGoToJail(player) {
+    if (player.jailCards > 0) {
+      player.jailCards--;
+      window.gameAudio.playCashChime();
+      showToast(`با داشتن کارت آزادی، از رفتن به زندان معاف شدید! (کارت‌های باقیمانده: ${player.jailCards})`, '🎉');
+      addGameLog(`📜 ${player.name} با استفاده از کارت آزادی مشروط، از رفتن به زندان نجات پیدا کرد!`, true);
+      updateActivePlayerDisplay();
+      return;
+    }
+
+    window.gameAudio.playBuzzer();
+    showToast(`${player.name} به زندان منتقل شد!`, '🚨');
+    addGameLog(`🚨 ${player.name} به زندان هدایت شد.`, true);
+    player.position = 10; // Just visiting / Jail tile
+    player.inJail = true;
+    renderBoardTokens();
+    updateActivePlayerDisplay();
   }
 
   // ----------------------------------------------------
@@ -746,8 +895,6 @@
       completePropertyPurchase(player, pendingPurchaseTile);
     } else {
       // INSUFFICIENT FUNDS!
-      // Requirement:
-      // "اگر هم حساب استارترش پول نداشت دای بوق میاد و میگه شما پول ندارید آیا میخواید وام بگیرید یا نه"
       window.gameAudio.playBuzzer();
       modalNoMoney.classList.remove('hidden');
     }
@@ -756,9 +903,10 @@
   // Don't buy / Pass button clicked
   btnLandPass.addEventListener('click', () => {
     const player = getActivePlayer();
-    addGameLog(`❌ ${player.name} از خرید ملک ${pendingPurchaseTile.name} انصراف داد.`);
+    addGameLog(`❌ ${player.name} از خرید فوری ملک ${pendingPurchaseTile.name} انصراف داد (اما تا قبل از پایان نوبت می‌تواند دوباره روی آن کلیک و خرید کند).`);
     closeLandPurchaseModal();
     pendingPurchaseTile = null;
+    showToast('شما می‌توانید تا قبل از پایان نوبت، هر زمان خواستید روی زمین کلیک کنید و آن را بخرید.', '💡');
   });
 
   // Complete property purchase helper
@@ -776,7 +924,56 @@
   }
 
   // ----------------------------------------------------
-  // 2. INSUFFICIENT FUNDS MODAL
+  // 2. SELL PROPERTY MODAL (10% LESS THAN VALUE)
+  // Requirement:
+  // "میتونه روی زمینی که روش هست کلیک کنه و دوباره بفروشد اما با ۱۰ درصد قیمت کمتر"
+  // ----------------------------------------------------
+  function openSellPropertyModal(tile) {
+    pendingSellTile = tile;
+    const originalPrice = tile.defaultPrice;
+    const deduction = Math.round(originalPrice * 0.10);
+    const payout = originalPrice - deduction;
+
+    sellLandName.textContent = `${tile.faName} (${tile.name})`;
+    sellOriginalPrice.textContent = formatMoney(originalPrice);
+    sellDeductionPrice.textContent = `-${formatMoney(deduction)}`;
+    sellPayoutPrice.textContent = formatMoney(payout);
+
+    modalSellProperty.classList.remove('hidden');
+  }
+
+  function closeSellPropertyModal() {
+    modalSellProperty.classList.add('hidden');
+    pendingSellTile = null;
+  }
+
+  btnConfirmSell.addEventListener('click', () => {
+    const player = getActivePlayer();
+    if (!player || !pendingSellTile) return;
+
+    const originalPrice = pendingSellTile.defaultPrice;
+    const deduction = Math.round(originalPrice * 0.10);
+    const payout = originalPrice - deduction;
+
+    // Remove from player's properties
+    player.properties = player.properties.filter(id => id !== pendingSellTile.id);
+    player.cash += payout;
+
+    window.gameAudio.playCashChime();
+    addGameLog(`🏷️ ${player.name} ملک "${pendingSellTile.name}" را با ۱۰٪ کسر فروخت و ${formatMoney(payout)} دریافت کرد.`, true);
+    showToast(`ملک ${pendingSellTile.name} با ۱۰٪ تخفیف فروخته شد و مبلغ ${formatMoney(payout)} به حسابتان برگشت.`, '💰');
+
+    closeSellPropertyModal();
+    renderBoardOwnerMarkers();
+    updateActivePlayerDisplay();
+  });
+
+  btnCancelSell.addEventListener('click', () => {
+    closeSellPropertyModal();
+  });
+
+  // ----------------------------------------------------
+  // 3. INSUFFICIENT FUNDS MODAL
   // ----------------------------------------------------
   btnNoMoneyTakeLoan.addEventListener('click', () => {
     modalNoMoney.classList.add('hidden');
@@ -786,15 +983,11 @@
   btnNoMoneyCancel.addEventListener('click', () => {
     modalNoMoney.classList.add('hidden');
     pendingPurchaseTile = null;
-    showToast('خرید ملک لغو شد.', '❌');
+    showToast('خرید ملک لغو شد. تا قبل از پایان نوبت می‌توانید مجدداً اقدام کنید.', '❌');
   });
 
   // ----------------------------------------------------
-  // 3. LOAN MODAL LOGIC
-  // Requirement:
-  // "اگر وام گرفت و دکمه گرفتن وام رو زد ه صفحه میاد و مینویسه که مبلغ مورد نظر وام رو وارد کنید که حداکثر ۲۰ هزار دلاره که اگر بیشتر از اون وارد کرد صدای بوق بیاد و بگه حداکثر وام ۲۰ هزار دلاره"
-  // "و وقتی که وام رو گرفت موفقیت آمیز گرفت اگر مبلغ وام رو نوشته بود ۱۰ هزار دلار خود بازیکن به حساب استارترش ۱۰ هزار دلار اضافه میشه"
-  // "وقتی که پول نداشت برای خرید یک زمینی که اون اپلای کرده بود برای خریدش و پول نداشت و وام گرفت اون زمین به اسم اون بازیکن ثبت شه و از حسابش کم بشه قیمت اون زمینی که اول بازی زده بود"
+  // 4. LOAN MODAL LOGIC
   // ----------------------------------------------------
   function openLoanModal() {
     loanWarningMsg.classList.add('hidden');
@@ -830,7 +1023,7 @@
 
     if (requestedAmount > 20000) {
       window.gameAudio.playBuzzer();
-      loanWarningText.textContent = 'حداکثر سقف مجاز وام ۲۰,۰۰۰ دلار است!';
+      loanWarningText.textContent = 'حداکثر وام ۲۰ هزار دلاره!';
       loanWarningMsg.classList.remove('hidden');
       return;
     }
@@ -852,7 +1045,6 @@
       if (player.cash >= pendingPurchaseTile.defaultPrice) {
         completePropertyPurchase(player, pendingPurchaseTile);
       } else {
-        // Still not enough (in case price was higher than cash + 20k)
         showToast(`وام دریافت شد، اما موجودی کل هنوز برای خرید این ملک کافی نیست.`, '⚠️');
         pendingPurchaseTile = null;
       }
@@ -862,7 +1054,7 @@
   btnCancelLoan.addEventListener('click', () => {
     closeLoanModal();
     if (pendingPurchaseTile) {
-      showToast('خرید ملک به دلیل انصراف از دریافت وام لغو گردید.', '❌');
+      showToast('خرید ملک به دلیل انصراف از دریافت وام لغو گردید (می‌توانید بعداً روی زمین کلیک کنید).', '❌');
       pendingPurchaseTile = null;
     }
   });
@@ -873,7 +1065,7 @@
   });
 
   // ----------------------------------------------------
-  // 4. RENT PAYMENT LOGIC
+  // 5. RENT PAYMENT LOGIC
   // ----------------------------------------------------
   function handleRentPayment(player, owner, tile) {
     const rentAmount = Math.max(5000, Math.round(tile.defaultPrice * 0.15));
@@ -910,10 +1102,12 @@
   });
 
   // ----------------------------------------------------
-  // 5. CHANCE & LUCK CARDS
+  // 6. DYNAMIC & PROPORTIONAL CHANCE & LUCK CARDS
+  // Requirement:
+  // "وقتی هم روی شانس میره یک چیز شانسی رندوم بهش بده که نسبت به پول استارتر و قیمت زمینها و آزاد شدن از زندان و غیره منطقی باشه"
   // ----------------------------------------------------
   function handleChanceEvent(player) {
-    const cards = window.GAME_DATA.CHANCE_CARDS;
+    const cards = window.GAME_DATA.generateProportionalChanceCards(startingCash, player);
     const card = cards[Math.floor(Math.random() * cards.length)];
 
     window.gameAudio.playCardDraw();
@@ -927,30 +1121,31 @@
     modalCardEvent.classList.remove('hidden');
 
     // Execute effect
-    if (card.type === 'money') {
+    if (card.type === 'jail_free_card') {
+      player.jailCards = (player.jailCards || 0) + 1;
+      addGameLog(`📜 ${player.name} یک "کارت آزادی از زندان" دریافت کرد! (کل کارت‌ها: ${player.jailCards})`, true);
+    } else if (card.type === 'money') {
       player.cash += card.amount;
-      addGameLog(`❓ رویداد چنس برای ${player.name}: ${card.title} (${formatMoney(card.amount)})`);
+      addGameLog(`❓ رویداد چنس برای ${player.name}: ${card.title} (${card.amount >= 0 ? '+' : ''}${formatMoney(card.amount)})`);
     } else if (card.type === 'move_to_go') {
       player.position = 0;
       handlePassGo(player);
       renderBoardTokens();
-      addGameLog(`🚀 رویداد چنس: ${player.name} به خط شروع (GO) پرواز کرد!`);
+      addGameLog(`🚀 رویداد چنس: ${player.name} مستقیماً به خط شروع (GO) پرواز کرد!`);
     } else if (card.type === 'go_to_jail') {
-      player.position = 10;
-      player.inJail = true;
-      renderBoardTokens();
-      addGameLog(`🚨 رویداد چنس: ${player.name} به زندان فرستاده شد!`);
+      handleGoToJail(player);
     } else if (card.type === 'move_forward') {
-      player.position = (player.position + (card.steps || 3)) % 40;
+      const targetPos = (player.position + (card.steps || 3)) % 40;
+      player.position = targetPos;
       renderBoardTokens();
-      addGameLog(`➡️ رویداد چنس: ${player.name} ۳ خانه به جلو رفت.`);
+      addGameLog(`➡️ رویداد چنس: ${player.name} ۳ خانه به جلو حرکت کرد.`);
     }
 
     updateActivePlayerDisplay();
   }
 
   function handleLuckEvent(player) {
-    const cards = window.GAME_DATA.LUCK_CARDS;
+    const cards = window.GAME_DATA.generateProportionalLuckCards(startingCash);
     const card = cards[Math.floor(Math.random() * cards.length)];
 
     window.gameAudio.playCardDraw();
@@ -973,7 +1168,7 @@
   });
 
   // ----------------------------------------------------
-  // 6. BANKER & ASSETS OVERVIEW MODAL
+  // 7. BANKER & ASSETS OVERVIEW MODAL
   // ----------------------------------------------------
   btnOpenBanker.addEventListener('click', () => {
     bankerPlayersContainer.innerHTML = '';
@@ -1000,7 +1195,12 @@
             <div class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-white text-xs" style="background-color: ${p.color};">
               ${p.id}
             </div>
-            <div class="font-bold text-base text-white">${p.name}</div>
+            <div>
+              <div class="font-bold text-base text-white flex items-center gap-2">
+                <span>${p.name}</span>
+                ${p.jailCards > 0 ? `<span class="text-amber-400 font-bold text-xs">📜 کارت آزادی: ${p.jailCards}</span>` : ''}
+              </div>
+            </div>
           </div>
           <div class="text-right">
             <div class="text-xs text-slate-400">ارزش کل دارایی‌ها (Net Worth):</div>
@@ -1091,7 +1291,8 @@
       debt: 0,
       position: 0,
       properties: [],
-      inJail: false
+      inJail: false,
+      jailCards: 0
     });
 
     turnOrder.push(newId);

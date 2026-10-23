@@ -53,25 +53,119 @@ const DEFAULT_TILES = [
   { id: 39, name: "Moon St", faName: "خیابان Moon", type: "property", color: "#6a1b9a", defaultPrice: 500000, x: 6.42, y: 16.97 }
 ];
 
-const CHANCE_CARDS = [
-  { id: 1, title: "جریمه فرار مالیاتی", desc: "اداره مالیات پرونده شما را بررسی کرد. ۲۰,۰۰۰ دلار جریمه شدید!", amount: -20000, type: "money" },
-  { id: 2, title: "تعمیرات عمومی", desc: "هزینه نگهداری و بازسازی تاسیسات شهری ۳۰,۰۰۰ دلار شد.", amount: -30000, type: "money" },
-  { id: 3, title: "پیشرفت سریع", desc: "یک پرواز چارتر خصوصی! مستقیم به خط شروع (GO) پرواز کنید.", type: "move_to_go" },
-  { id: 4, title: "تخلف سرعت غیرمجاز", desc: "پلیس گشت راه شما را به زندان راهنمایی کرد!", type: "go_to_jail" },
-  { id: 5, title: "پاداش استارت‌آپ", desc: "سرمایه‌گذاری شما در یک پروژه نوآورانه ۵۰,۰۰۰ دلار سود داد!", amount: 50000, type: "money" },
-  { id: 6, title: "جایزه حسن انجام کار", desc: "اتحادیه املاک Venture مبلغ ۲۵,۰۰۰ دلار به شما پاداش داد.", amount: 25000, type: "money" },
-  { id: 7, title: "حرکت به جلو", desc: "راه باز است! ۳ خانه به جلو حرکت کنید.", type: "move_forward", steps: 3 },
-  { id: 8, title: "عوارض شهرداری", desc: "قبض عوارض سالیانه شهرداری به مبلغ ۱۰,۰۰۰ دلار صادر شد.", amount: -10000, type: "money" }
-];
+// Helper to round money amounts to clean thousands
+function roundToThousands(val) {
+  return Math.round(val / 1000) * 1000;
+}
 
-const LUCK_CARDS = [
-  { id: 101, title: "جک‌پات کیسه طلا!", desc: "کارت شانس ویژه! برنده خوش‌شانس ۱۰۰,۰۰۰ دلار پول نقد شدید!", amount: 100000, type: "money" },
-  { id: 102, title: "سود سهام هلدینگ", desc: "سود سهام شرکت‌های هلدینگ واریز شد: ۴۰,۰۰۰ دلار به حسابتان اضافه گردید.", amount: 40000, type: "money" },
-  { id: 103, title: "پاداش بانک مرکزی", desc: "به علت خوش‌حسابی، ۵۰,۰۰۰ دلار تسهیلات بلاعوض دریافت کردید.", amount: 50000, type: "money" },
-  { id: 104, title: "هدیه گنج پنهان", desc: "یک کیف پول عتیقه در املاک پیدا شد! ۲۵,۰۰۰ دلار نقدینگی پیدا کردید.", amount: 25000, type: "money" },
-  { id: 105, title: "جایزه برترین کارآفرین", desc: "برنده نشان افتخار شهر Venture و جایزه ۶۰,۰۰۰ دلاری شدید!", amount: 60000, type: "money" },
-  { id: 106, title: "رونق بازار مسکن", desc: "ارزش دارایی‌های شما جهش کرد! ۳۵,۰۰۰ دلار پاداش نقدی واریز شد.", amount: 35000, type: "money" }
-];
+// Generate proportional, logical Chance cards relative to starter cash and player state
+function generateProportionalChanceCards(startingCash, player) {
+  const propCount = player.properties ? player.properties.length : 0;
+  const repairPerProp = roundToThousands(startingCash * 0.015);
+  const totalRepairCost = propCount > 0 ? (propCount * repairPerProp) : roundToThousands(startingCash * 0.02);
+
+  const profitSmall = roundToThousands(startingCash * 0.05);
+  const profitMedium = roundToThousands(startingCash * 0.08);
+  const taxMedium = -roundToThousands(startingCash * 0.04);
+  const feeSmall = -roundToThousands(startingCash * 0.02);
+
+  return [
+    {
+      id: 'chance_jail_free',
+      title: 'کارت آزادی مشروط از زندان 📜',
+      desc: 'این کارت ارزشمند را نزد خود نگه دارید! در صورتی که به هر دلیلی به زندان فرستاده شوید، بلافاصله و رایگان با این کارت آزاد خواهید شد.',
+      type: 'jail_free_card'
+    },
+    {
+      id: 'chance_profit_market',
+      title: 'سود سهام در بازار سرمایه 📈',
+      desc: `سرمایه‌گذاری شما در پروژه‌های عمرانی شهر ونچر به بار نشست! مبلغ $${profitMedium.toLocaleString('en-US')} سود سهام دریافت کردید.`,
+      amount: profitMedium,
+      type: 'money'
+    },
+    {
+      id: 'chance_repair_tax',
+      title: 'هزینه نگهداری و نوسازی تاسیسات 🛠️',
+      desc: propCount > 0
+        ? `شهرداری هزینه نوسازی ${propCount} ملک تحت تملک شما را به مبلغ کل $${totalRepairCost.toLocaleString('en-US')} صادر کرد.`
+        : `قبض بازسازی معابر عمومی به مبلغ $${totalRepairCost.toLocaleString('en-US')} پرداخت شد.`,
+      amount: -totalRepairCost,
+      type: 'money'
+    },
+    {
+      id: 'chance_go_flight',
+      title: 'پرواز VIP به خط شروع (GO) ✈️',
+      desc: 'یک بلیط پرواز ویژه دریافت کردید! مستقیماً به خط شروع (Go) پرواز کنید و پاداش عبور را دریافت نمایید.',
+      type: 'move_to_go'
+    },
+    {
+      id: 'chance_speeding_jail',
+      title: 'تخلف رانندگی و دستور بازداشت 🚨',
+      desc: 'پلیس راه شما را متوقف کرد! مستقیماً به سمت زندان بروید (بدون دریافت پاداش Go). اگر کارت آزادی داشته باشید نجات پیدا می‌کنید!',
+      type: 'go_to_jail'
+    },
+    {
+      id: 'chance_bonus_award',
+      title: 'جایزه تعالی کسب‌وکار 🏆',
+      desc: `اتحادیه بازرگانان ونچر به پاس حسن شهرت و انضباط مالی، مبلغ $${profitSmall.toLocaleString('en-US')} به شما اهدا کرد.`,
+      amount: profitSmall,
+      type: 'money'
+    },
+    {
+      id: 'chance_audit_fee',
+      title: 'حسابرسی سالیانه و عوارض 📋',
+      desc: `بررسی دفاتر مالی پایان سال انجام شد. مبلغ $${Math.abs(feeSmall).toLocaleString('en-US')} بابت عوارض تجاری کسر شد.`,
+      amount: feeSmall,
+      type: 'money'
+    },
+    {
+      id: 'chance_move_3',
+      title: 'مسیر سبز باز است! 🚀',
+      desc: 'ترافیک شهر روان است! ۳ خانه به سمت جلو حرکت کنید.',
+      type: 'move_forward',
+      steps: 3
+    }
+  ];
+}
+
+// Generate proportional, logical Luck cards (کیسه طلا و شانس) relative to starter cash
+function generateProportionalLuckCards(startingCash) {
+  const jackpot = roundToThousands(startingCash * 0.20);
+  const rewardBig = roundToThousands(startingCash * 0.12);
+  const rewardMedium = roundToThousands(startingCash * 0.08);
+  const rewardSmall = roundToThousands(startingCash * 0.05);
+
+  return [
+    {
+      id: 'luck_jackpot',
+      title: '💰 جک‌پات طلایی ونچر (Jackpot)!',
+      desc: `شگفت‌انگیز! برنده خوش‌شانس جک‌پات طلایی ونچر شدید و مبلغ فوق‌العاده $${jackpot.toLocaleString('en-US')} به حسابتان واریز شد!`,
+      amount: jackpot,
+      type: 'money'
+    },
+    {
+      id: 'luck_dividend',
+      title: 'سود کلان هلدینگ بین‌المللی 💎',
+      desc: `تقسیم سود سهام ممتاز شرکت‌های زیرمجموعه انجام شد: مبلغ $${rewardBig.toLocaleString('en-US')} نقدینگی دریافت کردید.`,
+      amount: rewardBig,
+      type: 'money'
+    },
+    {
+      id: 'luck_entrepreneur',
+      title: 'نشان زرین کارآفرین برتر سال 🥇',
+      desc: `به عنوان فعال‌ترین سرمایه‌گذار منطقه برگزیده شدید. جایزه ویژه نقدی $${rewardMedium.toLocaleString('en-US')} تقدیم شما می‌گردد.`,
+      amount: rewardMedium,
+      type: 'money'
+    },
+    {
+      id: 'luck_treasure',
+      title: 'کشف گنجینه و ارثیه خانوادگی 🎁',
+      desc: `یک حساب سپرده راکد قدیمی با موجودی $${rewardSmall.toLocaleString('en-US')} کشف و به حسابتان اضافه شد.`,
+      amount: rewardSmall,
+      type: 'money'
+    }
+  ];
+}
 
 const PLAYER_COLORS = [
   { id: "emerald", name: "سبز زمردی", hex: "#10b981", bg: "bg-emerald-600", border: "border-emerald-500", text: "text-emerald-400" },
@@ -86,7 +180,7 @@ const PLAYER_COLORS = [
 
 window.GAME_DATA = {
   DEFAULT_TILES,
-  CHANCE_CARDS,
-  LUCK_CARDS,
+  generateProportionalChanceCards,
+  generateProportionalLuckCards,
   PLAYER_COLORS
 };
