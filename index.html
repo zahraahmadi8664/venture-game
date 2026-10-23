@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Venture Board Game | بازی ونچر</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-amber-500 selection:text-slate-950">
+
+  <!-- ==================== SETUP VIEW (صفحه اول - تنظیمات پیش از بازی) ==================== -->
+  <div id="setupView" class="container mx-auto px-4 py-8 max-w-4xl flex-1 flex flex-col">
+    <!-- Header -->
+    <header class="text-center mb-8">
+      <div class="inline-flex items-center justify-center gap-3 mb-2">
+        <span class="text-3xl">🎩</span>
+        <h1 class="text-4xl md:text-5xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-yellow-200 to-amber-500">
+          VENTURE
+        </h1>
+        <span class="text-3xl">🎲</span>
+      </div>
+      <p class="text-slate-400 text-sm md:text-base font-medium">
+        اپلیکیشن جامع بانکداری، املاک و مدیریت بازی ونچر
+      </p>
+    </header>
+
+    <div class="space-y-8 flex-1">
+      
+      <!-- ۱. ستون تنظیم قیمت زمین‌ها (Property Prices Column) -->
+      <section class="glass-panel rounded-2xl p-6 shadow-xl border border-slate-800">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-4 border-b border-slate-700/60 gap-3">
+          <div>
+            <h2 class="text-xl font-bold flex items-center gap-2 text-amber-400">
+              <span>🏛️</span>
+              <span>تنظیم قیمت زمین‌ها و املاک</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">
+              قیمت دلخواه هر زمین را در کادر روبروی آن وارد کنید یا تغییر دهید:
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnResetPrices" type="button" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition text-slate-300">
+              قیمت‌های پیش‌فرض
+            </button>
+            <button id="btnDoublePrices" type="button" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition text-slate-300">
+              ۲ برابر کردن همه
+            </button>
+          </div>
+        </div>
+
+        <!-- Vertical Column of Properties -->
+        <div class="max-h-80 overflow-y-auto pr-2 space-y-2.5" id="propertyPricesList">
+          <!-- Populated dynamically by JavaScript -->
+        </div>
+      </section>
+
+      <!-- ۲. تنظیم بازیکن‌ها (Players Section) -->
+      <section class="glass-panel rounded-2xl p-6 shadow-xl border border-slate-800">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-700/60">
+          <div>
+            <h2 class="text-xl font-bold flex items-center gap-2 text-emerald-400">
+              <span>👥</span>
+              <span>تنظیم بازیکنان (۲ تا ۸ بازیکن)</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">
+              نام و رنگ مهره هر بازیکن را انتخاب کنید.
+            </p>
+          </div>
+          <span id="playerCountBadge" class="px-3 py-1 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            ۲ بازیکن
+          </span>
+        </div>
+
+        <div id="playersList" class="space-y-3 mb-4">
+          <!-- Populated dynamically (Default 2 players) -->
+        </div>
+
+        <!-- Add Player Button -->
+        <button id="btnAddPlayer" type="button" class="w-full py-3 px-4 border-2 border-dashed border-slate-700 hover:border-emerald-500/60 rounded-xl text-slate-300 hover:text-emerald-400 hover:bg-emerald-500/5 transition flex items-center justify-center gap-2 font-semibold text-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+          <span>افزودن بازیکن جدید (Add Player)</span>
+        </button>
+      </section>
+
+      <!-- ۳. سرمایه استارت گیم (Starting Cash) -->
+      <section class="glass-panel rounded-2xl p-6 shadow-xl border border-slate-800">
+        <div class="pb-4 mb-4 border-b border-slate-700/60">
+          <h2 class="text-xl font-bold flex items-center gap-2 text-cyan-400">
+            <span>💵</span>
+            <span>قیمت و سرمایه استارت گیم</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            مقدار پولی که هر بازیکن در ابتدای بازی با آن شروع می‌کند:
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center gap-4">
+          <div class="relative w-full sm:w-72">
+            <input type="number" id="inputStartingCash" value="1000000" min="10000" step="50000"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-emerald-400 font-bold text-lg focus:outline-none focus:border-cyan-500 transition text-left dir-ltr pl-8">
+            <span class="absolute left-3 top-3.5 text-slate-400 font-semibold">$</span>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button type="button" class="quick-cash-btn flex-1 sm:flex-none px-3 py-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition" data-amount="500000">
+              ۵۰۰,۰۰۰ $
+            </button>
+            <button type="button" class="quick-cash-btn flex-1 sm:flex-none px-3 py-2 text-xs rounded-lg bg-cyan-600/30 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 font-bold transition" data-amount="1000000">
+              ۱,۰۰۰,۰۰۰ $ (پیش‌فرض)
+            </button>
+            <button type="button" class="quick-cash-btn flex-1 sm:flex-none px-3 py-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition" data-amount="2000000">
+              ۲,۰۰۰,۰۰۰ $
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ۴. ترتیب بازیکن‌ها (Player Turn Order) -->
+      <section class="glass-panel rounded-2xl p-6 shadow-xl border border-slate-800">
+        <div class="pb-4 mb-4 border-b border-slate-700/60">
+          <h2 class="text-xl font-bold flex items-center gap-2 text-amber-400">
+            <span>🔄</span>
+            <span>ترتیب نوبت بازیکن‌ها (بکشید و مرتب کنید)</span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">
+            می‌توانید بازیکنان را بگیرید و به بالا یا پایین بکشید (یا با دکمه‌های فلش جابجا کنید). بازیکنی که در صدر قرار بگیرد، بازی را شروع می‌کند:
+          </p>
+        </div>
+
+        <div id="turnOrderList" class="space-y-2">
+          <!-- Populated dynamically with drag-and-drop & mobile arrows -->
+        </div>
+      </section>
+
+      <!-- ۵. دکمه اپلای و شروع بازی (Apply Button) -->
+      <div class="pt-4 pb-8">
+        <button id="btnApplyAndStart" type="button"
+          class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-black text-xl shadow-2xl shadow-emerald-500/30 transition transform hover:-translate-y-0.5 active:translate-y-0 flex items-center justify-center gap-3 btn-pulse">
+          <span>شروع و ورود به صفحه بازی (Apply)</span>
+          <svg class="w-6 h-6 rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- ==================== GAME VIEW (صفحه اصلی بازی) ==================== -->
+  <div id="gameView" class="hidden flex-1 flex flex-col min-h-screen">
+    
+    <!-- Top Active Player Theme Banner (صفحه رنگی بازیکن اول و نمایش نوبت) -->
+    <header id="turnHeader" class="turn-theme-bg py-4 px-4 sm:px-6 shadow-lg border-b border-white/20 transition-all duration-500">
+      <div class="container mx-auto flex flex-wrap items-center justify-between gap-3">
+        <!-- Active Player Info -->
+        <div class="flex items-center gap-3">
+          <div id="activePlayerAvatar" class="w-12 h-12 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white font-black text-lg bg-emerald-600">
+            1
+          </div>
+          <div>
+            <div class="text-xs text-white/80 font-medium">نوبت بازیکن فعلی:</div>
+            <h2 id="activePlayerName" class="text-xl sm:text-2xl font-black text-white tracking-wide">
+              بازیکن شماره ۱
+            </h2>
+          </div>
+        </div>
+
+        <!-- Active Player Balance & Debt -->
+        <div class="flex items-center gap-4 bg-black/30 backdrop-blur-md px-4 py-2 rounded-xl border border-white/10">
+          <div>
+            <div class="text-xs text-white/70">موجودی نقدی:</div>
+            <div id="activePlayerCash" class="text-lg sm:text-xl font-black text-emerald-300 dir-ltr text-right">
+              $1,000,000
+            </div>
+          </div>
+          <div class="h-8 w-px bg-white/20"></div>
+          <div>
+            <div class="text-xs text-white/70">بدهی وام:</div>
+            <div id="activePlayerDebt" class="text-sm sm:text-base font-bold text-amber-300 dir-ltr text-right">
+              $0
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Game Controls -->
+        <div class="flex items-center gap-2">
+          <button id="btnOpenBanker" type="button" class="p-2 sm:px-3 sm:py-2 bg-black/40 hover:bg-black/60 rounded-xl border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <span>🏦</span>
+            <span class="hidden sm:inline">بانک و دارایی‌ها</span>
+          </button>
+          <button id="btnManualLoan" type="button" class="p-2 sm:px-3 sm:py-2 bg-amber-500/30 hover:bg-amber-500/40 border border-amber-400/40 text-amber-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+            <span>💳</span>
+            <span class="hidden sm:inline">درخواست وام</span>
+          </button>
+          <button id="btnToggleAudio" type="button" class="p-2 bg-black/40 hover:bg-black/60 rounded-xl border border-white/20 text-white text-sm transition" title="قطع/وصل صدا">
+            <span id="audioIcon">🔊</span>
+          </button>
+          <button id="btnReturnSetup" type="button" class="p-2 sm:px-3 sm:py-2 bg-rose-600/30 hover:bg-rose-600/50 border border-rose-500/40 text-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+            <span>⚙️</span>
+            <span class="hidden sm:inline">تنظیمات</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="container mx-auto px-2 sm:px-4 py-4 flex-1 flex flex-col lg:flex-row gap-4 items-start justify-center">
+      
+      <!-- Board Area (Central Visual) -->
+      <div class="w-full lg:w-2/3 flex flex-col items-center">
+        
+        <!-- Board Container with Overlay -->
+        <div class="board-container relative w-full aspect-square max-w-[680px]">
+          <img src="assets/board.jpg" alt="Venture Game Board" class="board-image" id="boardImg">
+          
+          <!-- Board Interactive Overlay for Tokens and Ownership -->
+          <div id="boardOverlay" class="board-overlay">
+            <!-- Active tile highlight -->
+            <div id="tileHighlight" class="tile-highlight hidden"></div>
+            <!-- Dynamic tokens and property flags rendered here -->
+          </div>
+        </div>
+
+        <!-- Current Tile Info Bar -->
+        <div id="tileInfoBar" class="w-full max-w-[680px] mt-3 glass-panel p-3 rounded-xl flex items-center justify-between text-xs sm:text-sm">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">موقعیت مهره:</span>
+            <span id="currentTileBadge" class="font-bold text-amber-400">خانه شروع (Go)</span>
+          </div>
+          <div id="currentTileOwnerBadge" class="text-slate-400">
+            وضعیت: آزاد برای خرید
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right / Bottom Control Area -->
+      <div class="w-full lg:w-1/3 flex flex-col gap-4">
+        
+        <!-- 3D Dice and Roll Section -->
+        <section class="glass-panel rounded-2xl p-5 border border-slate-800 text-center shadow-xl">
+          <h3 class="text-sm font-bold text-slate-300 mb-3 flex items-center justify-center gap-2">
+            <span>🎲</span>
+            <span>پرتاب تاس‌های شانس</span>
+          </h3>
+
+          <!-- Interactive 3D Dice Elements -->
+          <div id="diceArea" class="dice-container py-4 cursor-pointer" title="برای پرتاب کلیک کنید">
+            <!-- Die 1 -->
+            <div id="die1" class="dice">
+              <div class="dice-face" id="die1Face">
+                <!-- Dots rendered via JS -->
+              </div>
+            </div>
+            <!-- Die 2 -->
+            <div id="die2" class="dice">
+              <div class="dice-face" id="die2Face">
+                <!-- Dots rendered via JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Dice Result Readout -->
+          <div class="my-3">
+            <div id="diceResultText" class="text-lg font-black text-amber-400">
+              برای پرتاب تاس روی صفحه یا دکمه زیر کلیک کنید
+            </div>
+            <div id="diceSumBadge" class="text-xs text-slate-400 mt-1">
+              مجموع تاس‌ها مهره شما را به جلو حرکت می‌دهد
+            </div>
+          </div>
+
+          <!-- Roll Button -->
+          <div class="space-y-2 mt-4">
+            <button id="btnRollDice" type="button"
+              class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 transition transform active:scale-95 flex items-center justify-center gap-2">
+              <span>🎲</span>
+              <span id="btnRollText">پرتاب تاس (Roll Dice)</span>
+            </button>
+            <button id="btnEndTurn" type="button" disabled
+              class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 font-bold text-sm transition">
+              پایان نوبت و نفر بعدی ⏭️
+            </button>
+          </div>
+        </section>
+
+        <!-- Players Mini-Overview -->
+        <section class="glass-panel rounded-2xl p-4 border border-slate-800 shadow-xl">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+            <span>وضعیت همه بازیکنان</span>
+            <span id="allPlayersCount" class="text-slate-500">۲ بازیکن</span>
+          </h3>
+          <div id="miniPlayersList" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- Live Activity Log -->
+        <section class="glass-panel rounded-2xl p-4 border border-slate-800 shadow-xl">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+            <span>📜</span>
+            <span>رویدادها و تراکنش‌های زنده</span>
+          </h3>
+          <div id="gameLogList" class="space-y-1.5 max-h-40 overflow-y-auto text-xs text-slate-300 font-mono pr-1">
+            <div class="text-slate-500 text-center py-2">بازی آماده است. تاس بیندازید!</div>
+          </div>
+        </section>
+
+      </div>
+
+    </main>
+  </div>
+
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- ۱. WHITE LAND PURCHASE CARD MODAL (درخواست دقیق کاربر: صفحه سفید با اسم زمین، دکمه خریدن و نخریدن، و قیمت زیر دکمه‌ها) -->
+  <div id="modalLandPurchase" class="modal-overlay hidden">
+    <div class="white-land-card">
+      <!-- Land Color Header -->
+      <div id="landCardColorBar" class="w-full h-4 rounded-full mb-3 bg-purple-600"></div>
+      
+      <div class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">
+        پیشنهاد خرید ملک تجاری
+      </div>
+      
+      <!-- Land Name (اسم اون زمینی) -->
+      <h3 id="landCardName" class="text-2xl sm:text-3xl font-black text-slate-900 mb-4">
+        خیابان سان (Sun St)
+      </h3>
+
+      <!-- 2 Buttons: خریدن - نخریدن (زیر اسم زمین) -->
+      <div class="grid grid-cols-2 gap-3 mb-4">
+        <button id="btnLandBuy" type="button"
+          class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-base shadow-lg shadow-emerald-600/30 transition transform active:scale-95">
+          خریدن
+        </button>
+        <button id="btnLandPass" type="button"
+          class="py-3 px-4 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-base transition">
+          نخریدن
+        </button>
+      </div>
+
+      <!-- Price of Land (زیر این دو تا دکمه قیمت اون زمینی که در صفحه اول مشخص شده میاد) -->
+      <div class="pt-3 border-t border-slate-200 text-center">
+        <div class="text-xs text-slate-500 font-medium">قیمت تعیین‌شده زمین:</div>
+        <div id="landCardPrice" class="text-2xl font-black text-emerald-600 dir-ltr">
+          $60,000
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ۲. INSUFFICIENT FUNDS ALERT MODAL (صدای بوق میاد و میگه شما پول ندارید آیا میخواید وام بگیرید یا نه) -->
+  <div id="modalNoMoney" class="modal-overlay hidden">
+    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-red-500/50 shadow-2xl bg-slate-900">
+      <div class="w-16 h-16 rounded-full bg-red-500/20 text-red-400 text-3xl flex items-center justify-center mx-auto mb-4 border border-red-500/40">
+        📢
+      </div>
+      <h3 class="text-xl font-black text-red-400 mb-2">
+        موجودی کافی ندارید!
+      </h3>
+      <p class="text-slate-300 text-sm mb-6 leading-relaxed">
+        حساب استارتر شما پول کافی برای این خرید را ندارد.<br>
+        <strong class="text-amber-400 font-bold">آیا می‌خواهید از بانک وام بگیرید؟</strong>
+      </p>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btnNoMoneyTakeLoan" type="button"
+          class="py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg transition">
+          گرفتن وام 💳
+        </button>
+        <button id="btnNoMoneyCancel" type="button"
+          class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition">
+          انصراف
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ۳. LOAN INPUT MODAL (مبلغ مورد نظر وام تا سقف ۲۰ هزار دلار، با بررسی سقف و بوق اخطار) -->
+  <div id="modalLoanInput" class="modal-overlay hidden">
+    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-amber-500/50 shadow-2xl bg-slate-900">
+      <div class="w-14 h-14 rounded-full bg-amber-500/20 text-amber-400 text-2xl flex items-center justify-center mx-auto mb-3 border border-amber-500/40">
+        🏦
+      </div>
+      <h3 class="text-xl font-black text-amber-300 mb-1">
+        دریافت تسهیلات و وام بانکی
+      </h3>
+      <p class="text-slate-400 text-xs mb-4">
+        مبلغ مورد نظر وام را وارد کنید (حداکثر ۲۰,۰۰۰ دلار).
+      </p>
+
+      <!-- Input box -->
+      <div class="mb-4">
+        <div class="relative">
+          <input type="number" id="inputLoanAmount" value="10000" min="1000" max="20000" step="1000"
+            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-amber-400 font-bold text-xl text-left dir-ltr pl-8 focus:outline-none focus:border-amber-500">
+          <span class="absolute left-3 top-3.5 text-slate-500 font-bold">$</span>
+        </div>
+        <!-- Error warning message -->
+        <div id="loanWarningMsg" class="hidden text-xs text-red-400 font-bold mt-2 flex items-center justify-center gap-1">
+          <span>⚠️</span>
+          <span id="loanWarningText">حداکثر وام ۲۰ هزار دلاره!</span>
+        </div>
+      </div>
+
+      <!-- Quick loan buttons -->
+      <div class="flex items-center justify-center gap-2 mb-4">
+        <button type="button" class="quick-loan-chip px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300" data-val="5000">$5,000</button>
+        <button type="button" class="quick-loan-chip px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300" data-val="10000">$10,000</button>
+        <button type="button" class="quick-loan-chip px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300" data-val="20000">$20,000 (سقف)</button>
+      </div>
+
+      <!-- Terms Reminder -->
+      <div class="text-[11px] text-slate-400 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 mb-5 leading-normal">
+        📌 <strong>قوانین بازپرداخت:</strong> با هر بار رد شدن مهره شما از خط گو (GO)، به صورت خودکار ۵,۰۰۰ دلار از حسابتان برای تسویه وام کسر خواهد شد.
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btnConfirmLoan" type="button"
+          class="py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">
+          دریافت وام ✅
+        </button>
+        <button id="btnCancelLoan" type="button"
+          class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition">
+          انصراف
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ۴. CHANCE & LUCK CARD MODAL -->
+  <div id="modalCardEvent" class="modal-overlay hidden">
+    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border shadow-2xl bg-slate-900" id="cardEventBorder">
+      <div id="cardEventBadge" class="w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center text-3xl">
+        🎁
+      </div>
+      <div id="cardEventCategory" class="text-xs font-bold text-slate-400 uppercase mb-1">
+        کارت رویداد
+      </div>
+      <h3 id="cardEventTitle" class="text-2xl font-black text-white mb-3">
+        عنوان کارت
+      </h3>
+      <p id="cardEventDesc" class="text-sm text-slate-300 mb-6 leading-relaxed">
+        توضیحات کارت
+      </p>
+
+      <button id="btnCloseCardModal" type="button"
+        class="w-full py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition">
+        متوجه شدم / ادامه بازی
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ۵. RENT PAYMENT MODAL (پرداخت کرایه به صاحب ملک) -->
+  <div id="modalRentPayment" class="modal-overlay hidden">
+    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-amber-500/40 shadow-2xl bg-slate-900">
+      <div class="w-16 h-16 rounded-full bg-amber-500/20 text-amber-400 text-3xl flex items-center justify-center mx-auto mb-3 border border-amber-500/30">
+        💸
+      </div>
+      <div class="text-xs font-bold text-slate-400 mb-1">اقامت در ملک رقیب</div>
+      <h3 id="rentLandName" class="text-xl font-black text-white mb-2">خیابان رد</h3>
+      <p class="text-sm text-slate-300 mb-4">
+        این ملک متعلق به <strong id="rentOwnerName" class="text-emerald-400">بازیکن ۲</strong> است.
+      </p>
+      <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 mb-5">
+        <div class="text-xs text-slate-400">مبلغ کرایه قابل پرداخت:</div>
+        <div id="rentAmountText" class="text-2xl font-black text-amber-400 dir-ltr">$18,000</div>
+      </div>
+      <button id="btnPayRent" type="button"
+        class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm shadow-lg transition">
+        پرداخت کرایه
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ۶. BANKER & ASSETS DRAWER MODAL -->
+  <div id="modalBanker" class="modal-overlay hidden">
+    <div class="glass-panel max-w-2xl w-full max-h-[85vh] rounded-2xl p-6 flex flex-col border border-slate-700 shadow-2xl bg-slate-900">
+      <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-800">
+        <h3 class="text-xl font-bold flex items-center gap-2 text-white">
+          <span>🏦</span>
+          <span>وضعیت دارایی‌ها و جدول بازیگران</span>
+        </h3>
+        <button id="btnCloseBanker" type="button" class="text-slate-400 hover:text-white text-xl p-1">
+          ✕
+        </button>
+      </div>
+
+      <div class="overflow-y-auto flex-1 space-y-4 pr-1" id="bankerPlayersContainer">
+        <!-- Dynamic player portfolio cards -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastNotice" class="toast-notice hidden">
+    <span id="toastIcon">ℹ️</span>
+    <span id="toastText">پیام سیستم</span>
+  </div>
+
+  <!-- Scripts -->
+  <script src="audio.js"></script>
+  <script src="gameData.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,402 @@
+[
+  {
+    "id": 0,
+    "name": "Go",
+    "faName": "\u062e\u0637 \u0634\u0631\u0648\u0639 (\u06af\u0648)",
+    "type": "go",
+    "color": "#2e7d32",
+    "price": 0,
+    "x": 6.42,
+    "y": 6.42
+  },
+  {
+    "id": 1,
+    "name": "Sun St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0633\u0627\u0646",
+    "type": "property",
+    "color": "#7b1fa2",
+    "price": 60000,
+    "x": 16.97,
+    "y": 6.42
+  },
+  {
+    "id": 2,
+    "name": "Sky St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0627\u0633\u06a9\u0627\u06cc",
+    "type": "property",
+    "color": "#7b1fa2",
+    "price": 60000,
+    "x": 25.23,
+    "y": 6.42
+  },
+  {
+    "id": 3,
+    "name": "Sea St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0633\u06cc",
+    "type": "property",
+    "color": "#1b5e20",
+    "price": 100000,
+    "x": 33.48,
+    "y": 6.42
+  },
+  {
+    "id": 4,
+    "name": "Fox Rd",
+    "faName": "\u062c\u0627\u062f\u0647 \u0641\u0627\u06a9\u0633",
+    "type": "property",
+    "color": "#1b5e20",
+    "price": 100000,
+    "x": 41.74,
+    "y": 6.42
+  },
+  {
+    "id": 5,
+    "name": "Owl St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0627\u0648\u0644",
+    "type": "property",
+    "color": "#1b5e20",
+    "price": 120000,
+    "x": 50.0,
+    "y": 6.42
+  },
+  {
+    "id": 6,
+    "name": "Luck",
+    "faName": "\u06a9\u06cc\u0633\u0647 \u0634\u0627\u0646\u0633 (Luck)",
+    "type": "luck",
+    "color": "#e65100",
+    "price": 0,
+    "x": 58.26,
+    "y": 6.42
+  },
+  {
+    "id": 7,
+    "name": "Ice St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0622\u06cc\u0633",
+    "type": "property",
+    "color": "#006064",
+    "price": 140000,
+    "x": 66.52,
+    "y": 6.42
+  },
+  {
+    "id": 8,
+    "name": "Gold Rd",
+    "faName": "\u062c\u0627\u062f\u0647 \u06af\u0644\u062f",
+    "type": "property",
+    "color": "#006064",
+    "price": 140000,
+    "x": 74.77,
+    "y": 6.42
+  },
+  {
+    "id": 9,
+    "name": "Blue Rd",
+    "faName": "\u062c\u0627\u062f\u0647 \u0628\u0644\u0648",
+    "type": "property",
+    "color": "#006064",
+    "price": 160000,
+    "x": 83.03,
+    "y": 6.42
+  },
+  {
+    "id": 10,
+    "name": "Just Visiting",
+    "faName": "\u0632\u0646\u062f\u0627\u0646 / \u0645\u0644\u0627\u0642\u0627\u062a",
+    "type": "jail",
+    "color": "#f57c00",
+    "price": 0,
+    "x": 93.58,
+    "y": 6.42
+  },
+  {
+    "id": 11,
+    "name": "Red St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0631\u062f",
+    "type": "property",
+    "color": "#1565c0",
+    "price": 180000,
+    "x": 93.58,
+    "y": 16.97
+  },
+  {
+    "id": 12,
+    "name": "Ash Rd",
+    "faName": "\u062c\u0627\u062f\u0647 \u0627\u0634",
+    "type": "property",
+    "color": "#a1887f",
+    "price": 180000,
+    "x": 93.58,
+    "y": 25.23
+  },
+  {
+    "id": 13,
+    "name": "Rain St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0631\u06cc\u0646",
+    "type": "property",
+    "color": "#a1887f",
+    "price": 200000,
+    "x": 93.58,
+    "y": 33.48
+  },
+  {
+    "id": 14,
+    "name": "Wind St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0648\u06cc\u0646\u062f",
+    "type": "property",
+    "color": "#00acc1",
+    "price": 220000,
+    "x": 93.58,
+    "y": 41.74
+  },
+  {
+    "id": 15,
+    "name": "Leaf St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0644\u06cc\u0641",
+    "type": "property",
+    "color": "#00acc1",
+    "price": 220000,
+    "x": 93.58,
+    "y": 50.0
+  },
+  {
+    "id": 16,
+    "name": "Rose St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0631\u0632",
+    "type": "property",
+    "color": "#00acc1",
+    "price": 240000,
+    "x": 93.58,
+    "y": 58.26
+  },
+  {
+    "id": 17,
+    "name": "Mint St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0645\u06cc\u0646\u062a",
+    "type": "property",
+    "color": "#8bc34a",
+    "price": 260000,
+    "x": 93.58,
+    "y": 66.52
+  },
+  {
+    "id": 18,
+    "name": "Luck",
+    "faName": "\u06a9\u06cc\u0633\u0647 \u0634\u0627\u0646\u0633 (Luck)",
+    "type": "luck",
+    "color": "#e65100",
+    "price": 0,
+    "x": 93.58,
+    "y": 74.77
+  },
+  {
+    "id": 19,
+    "name": "Fern St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0641\u0631\u0646",
+    "type": "property",
+    "color": "#c62828",
+    "price": 280000,
+    "x": 93.58,
+    "y": 83.03
+  },
+  {
+    "id": 20,
+    "name": "Checkpoint",
+    "faName": "\u0686\u06a9\u200c\u067e\u0648\u06cc\u0646\u062a (\u0627\u06cc\u0633\u062a\u06af\u0627\u0647)",
+    "type": "checkpoint",
+    "color": "#00c853",
+    "price": 0,
+    "x": 93.58,
+    "y": 93.58
+  },
+  {
+    "id": 21,
+    "name": "Ash St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0627\u0634",
+    "type": "property",
+    "color": "#d32f2f",
+    "price": 300000,
+    "x": 83.03,
+    "y": 93.58
+  },
+  {
+    "id": 22,
+    "name": "Elm St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0627\u0644\u0645",
+    "type": "property",
+    "color": "#d32f2f",
+    "price": 300000,
+    "x": 74.77,
+    "y": 93.58
+  },
+  {
+    "id": 23,
+    "name": "Pine St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u067e\u0627\u06cc\u0646",
+    "type": "property",
+    "color": "#fbc02d",
+    "price": 320000,
+    "x": 66.52,
+    "y": 93.58
+  },
+  {
+    "id": 24,
+    "name": "Chance",
+    "faName": "\u06a9\u0627\u0631\u062a \u0686\u0646\u0633 (Chance)",
+    "type": "chance",
+    "color": "#d50000",
+    "price": 0,
+    "x": 58.26,
+    "y": 93.58
+  },
+  {
+    "id": 25,
+    "name": "Wall St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0648\u0627\u0644 \u0627\u0633\u062a\u0631\u06cc\u062a",
+    "type": "property",
+    "color": "#fbc02d",
+    "price": 320000,
+    "x": 50.0,
+    "y": 93.58
+  },
+  {
+    "id": 26,
+    "name": "Bay St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0628\u06cc",
+    "type": "property",
+    "color": "#d81b60",
+    "price": 350000,
+    "x": 41.74,
+    "y": 93.58
+  },
+  {
+    "id": 27,
+    "name": "Hill St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0647\u06cc\u0644",
+    "type": "property",
+    "color": "#d81b60",
+    "price": 350000,
+    "x": 33.48,
+    "y": 93.58
+  },
+  {
+    "id": 28,
+    "name": "Lake St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0644\u06cc\u06a9",
+    "type": "property",
+    "color": "#bcaaa4",
+    "price": 360000,
+    "x": 25.23,
+    "y": 93.58
+  },
+  {
+    "id": 29,
+    "name": "Hope St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0647\u0648\u067e",
+    "type": "property",
+    "color": "#e91e63",
+    "price": 380000,
+    "x": 16.97,
+    "y": 93.58
+  },
+  {
+    "id": 30,
+    "name": "Go To Jail",
+    "faName": "\u0628\u0631\u0648 \u0628\u0647 \u0632\u0646\u062f\u0627\u0646",
+    "type": "gotojail",
+    "color": "#b71c1c",
+    "price": 0,
+    "x": 6.42,
+    "y": 93.58
+  },
+  {
+    "id": 31,
+    "name": "Grand Ave",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u06af\u0631\u0646\u062f",
+    "type": "property",
+    "color": "#795548",
+    "price": 400000,
+    "x": 6.42,
+    "y": 83.03
+  },
+  {
+    "id": 32,
+    "name": "Main St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0627\u0635\u0644\u06cc (\u0645\u06cc\u0646)",
+    "type": "property",
+    "color": "#3949ab",
+    "price": 400000,
+    "x": 6.42,
+    "y": 74.77
+  },
+  {
+    "id": 33,
+    "name": "Mill St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0645\u06cc\u0644",
+    "type": "property",
+    "color": "#3949ab",
+    "price": 420000,
+    "x": 6.42,
+    "y": 66.52
+  },
+  {
+    "id": 34,
+    "name": "Doc St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u062f\u0627\u06a9",
+    "type": "property",
+    "color": "#3949ab",
+    "price": 420000,
+    "x": 6.42,
+    "y": 58.26
+  },
+  {
+    "id": 35,
+    "name": "Map St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0645\u067e",
+    "type": "property",
+    "color": "#7cb342",
+    "price": 450000,
+    "x": 6.42,
+    "y": 50.0
+  },
+  {
+    "id": 36,
+    "name": "Chance",
+    "faName": "\u06a9\u0627\u0631\u062a \u0686\u0646\u0633 (Chance)",
+    "type": "chance",
+    "color": "#d50000",
+    "price": 0,
+    "x": 6.42,
+    "y": 41.74
+  },
+  {
+    "id": 37,
+    "name": "Bus St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0628\u0627\u0633",
+    "type": "property",
+    "color": "#424242",
+    "price": 480000,
+    "x": 6.42,
+    "y": 33.48
+  },
+  {
+    "id": 38,
+    "name": "Star Rd",
+    "faName": "\u062c\u0627\u062f\u0647 \u0627\u0633\u062a\u0627\u0631",
+    "type": "property",
+    "color": "#424242",
+    "price": 480000,
+    "x": 6.42,
+    "y": 25.23
+  },
+  {
+    "id": 39,
+    "name": "Moon St",
+    "faName": "\u062e\u06cc\u0627\u0628\u0627\u0646 \u0645\u0648\u0646",
+    "type": "property",
+    "color": "#6a1b9a",
+    "price": 500000,
+    "x": 6.42,
+    "y": 16.97
+  }
+]
