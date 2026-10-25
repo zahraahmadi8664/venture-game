@@ -1,56 +1,156 @@
 // Game Data for Venture (Monopoly-like Game)
+
+const PROPERTY_GROUPS = {
+  purple: {
+    id: "purple",
+    name: "مجموعه بنفش",
+    color: "#7b1fa2",
+    size: 2,
+    tileIds: [1, 2],
+    desc: "خیابان Sun و خیابان Sky (۲ تایی)"
+  },
+  green: {
+    id: "green",
+    name: "مجموعه سبز",
+    color: "#1b5e20",
+    size: 3,
+    tileIds: [3, 4, 5],
+    desc: "خیابان Sea، جاده Fox و خیابان Owl (۳ تایی)"
+  },
+  teal: {
+    id: "teal",
+    name: "مجموعه یشمی",
+    color: "#006064",
+    size: 3,
+    tileIds: [7, 8, 9],
+    desc: "خیابان Ice، جاده Gold و جاده Blue (۳ تایی)"
+  },
+  indigo: {
+    id: "indigo",
+    name: "مجموعه سرمه‌ای",
+    color: "#1e40af",
+    size: 2,
+    tileIds: [11, 39],
+    desc: "خیابان Red و خیابان Moon (۲ تایی)"
+  },
+  orange: {
+    id: "orange",
+    name: "مجموعه نارنجی",
+    color: "#ea580c",
+    size: 3,
+    tileIds: [12, 13, 15],
+    desc: "جاده Ash، خیابان Rain و خیابان Leaf (۳ تایی)"
+  },
+  cyan: {
+    id: "cyan",
+    name: "مجموعه فیروزه‌ای",
+    color: "#00acc1",
+    size: 3,
+    tileIds: [14, 16, 17],
+    desc: "خیابان Wind، خیابان Rose و خیابان Mint (۳ تایی)"
+  },
+  red: {
+    id: "red",
+    name: "مجموعه قرمز",
+    color: "#dc2626",
+    size: 3,
+    tileIds: [19, 21, 22],
+    desc: "خیابان Fern، خیابان Ash و خیابان Elm (۳ تایی)"
+  },
+  yellow: {
+    id: "yellow",
+    name: "مجموعه زرد",
+    color: "#fbc02d",
+    size: 2,
+    tileIds: [23, 25],
+    desc: "خیابان Pine و خیابان Wall (۲ تایی)"
+  },
+  pink: {
+    id: "pink",
+    name: "مجموعه صورتی",
+    color: "#d81b60",
+    size: 3,
+    tileIds: [26, 27, 29],
+    desc: "خیابان Bay، خیابان Hill و خیابان Hope (۳ تایی)"
+  },
+  brown: {
+    id: "brown",
+    name: "مجموعه قهوه‌ای",
+    color: "#795548",
+    size: 2,
+    tileIds: [28, 31],
+    desc: "خیابان Lake و بلوار Grand (۲ تایی)"
+  },
+  blue: {
+    id: "blue",
+    name: "مجموعه آبی",
+    color: "#3949ab",
+    size: 3,
+    tileIds: [32, 33, 34],
+    desc: "خیابان Main، خیابان Mill و خیابان Doc (۳ تایی)"
+  },
+  dark_grey: {
+    id: "dark_grey",
+    name: "مجموعه خاکستری",
+    color: "#424242",
+    size: 3,
+    tileIds: [35, 37, 38],
+    desc: "خیابان Map، خیابان Bus و جاده Star (۳ تایی)"
+  }
+};
+
 const DEFAULT_TILES = [
   // Top Row (0 to 10)
-  { id: 0, name: "Go", faName: "خط شروع (Go)", type: "go", color: "#2e7d32", defaultPrice: 0, x: 6.42, y: 6.42 },
-  { id: 1, name: "Sun St", faName: "خیابان Sun", type: "property", color: "#7b1fa2", defaultPrice: 60000, x: 16.97, y: 6.42 },
-  { id: 2, name: "Sky St", faName: "خیابان Sky", type: "property", color: "#7b1fa2", defaultPrice: 60000, x: 25.23, y: 6.42 },
-  { id: 3, name: "Sea St", faName: "خیابان Sea", type: "property", color: "#1b5e20", defaultPrice: 100000, x: 33.49, y: 6.42 },
-  { id: 4, name: "Fox Rd", faName: "جاده Fox", type: "property", color: "#1b5e20", defaultPrice: 100000, x: 41.75, y: 6.42 },
-  { id: 5, name: "Owl St", faName: "خیابان Owl", type: "property", color: "#1b5e20", defaultPrice: 120000, x: 50.01, y: 6.42 },
-  { id: 6, name: "Luck", faName: "کیسه شانس (Luck)", type: "luck", color: "#e65100", defaultPrice: 0, x: 58.26, y: 6.42 },
-  { id: 7, name: "Ice St", faName: "خیابان Ice", type: "property", color: "#006064", defaultPrice: 140000, x: 66.52, y: 6.42 },
-  { id: 8, name: "Gold Rd", faName: "جاده Gold", type: "property", color: "#006064", defaultPrice: 140000, x: 74.78, y: 6.42 },
-  { id: 9, name: "Blue Rd", faName: "جاده Blue", type: "property", color: "#006064", defaultPrice: 160000, x: 83.04, y: 6.42 },
-  { id: 10, name: "Just Visiting", faName: "زندان / ملاقات", type: "jail", color: "#f57c00", defaultPrice: 0, x: 93.58, y: 6.42 },
+  { id: 0, name: "Go", faName: "خط شروع (Go)", type: "go", color: "#2e7d32", defaultPrice: 0, houses: 0, x: 6.42, y: 6.42 },
+  { id: 1, name: "Sun St", faName: "خیابان Sun", type: "property", groupId: "purple", groupName: "مجموعه بنفش (۲ تایی)", groupSize: 2, color: "#7b1fa2", defaultPrice: 60000, housePrice: 30000, houses: 0, x: 16.97, y: 6.42 },
+  { id: 2, name: "Sky St", faName: "خیابان Sky", type: "property", groupId: "purple", groupName: "مجموعه بنفش (۲ تایی)", groupSize: 2, color: "#7b1fa2", defaultPrice: 60000, housePrice: 30000, houses: 0, x: 25.23, y: 6.42 },
+  { id: 3, name: "Sea St", faName: "خیابان Sea", type: "property", groupId: "green", groupName: "مجموعه سبز (۳ تایی)", groupSize: 3, color: "#1b5e20", defaultPrice: 100000, housePrice: 50000, houses: 0, x: 33.49, y: 6.42 },
+  { id: 4, name: "Fox Rd", faName: "جاده Fox", type: "property", groupId: "green", groupName: "مجموعه سبز (۳ تایی)", groupSize: 3, color: "#1b5e20", defaultPrice: 100000, housePrice: 50000, houses: 0, x: 41.75, y: 6.42 },
+  { id: 5, name: "Owl St", faName: "خیابان Owl", type: "property", groupId: "green", groupName: "مجموعه سبز (۳ تایی)", groupSize: 3, color: "#1b5e20", defaultPrice: 120000, housePrice: 60000, houses: 0, x: 50.01, y: 6.42 },
+  { id: 6, name: "Luck", faName: "کیسه شانس (Luck)", type: "luck", color: "#e65100", defaultPrice: 0, houses: 0, x: 58.26, y: 6.42 },
+  { id: 7, name: "Ice St", faName: "خیابان Ice", type: "property", groupId: "teal", groupName: "مجموعه یشمی (۳ تایی)", groupSize: 3, color: "#006064", defaultPrice: 140000, housePrice: 70000, houses: 0, x: 66.52, y: 6.42 },
+  { id: 8, name: "Gold Rd", faName: "جاده Gold", type: "property", groupId: "teal", groupName: "مجموعه یشمی (۳ تایی)", groupSize: 3, color: "#006064", defaultPrice: 140000, housePrice: 70000, houses: 0, x: 74.78, y: 6.42 },
+  { id: 9, name: "Blue Rd", faName: "جاده Blue", type: "property", groupId: "teal", groupName: "مجموعه یشمی (۳ تایی)", groupSize: 3, color: "#006064", defaultPrice: 160000, housePrice: 80000, houses: 0, x: 83.04, y: 6.42 },
+  { id: 10, name: "Just Visiting", faName: "زندان / ملاقات", type: "jail", color: "#f57c00", defaultPrice: 0, houses: 0, x: 93.58, y: 6.42 },
 
   // Right Column (11 to 19)
-  { id: 11, name: "Red St", faName: "خیابان Red", type: "property", color: "#1565c0", defaultPrice: 180000, x: 93.58, y: 16.97 },
-  { id: 12, name: "Ash Rd", faName: "جاده Ash", type: "property", color: "#a1887f", defaultPrice: 180000, x: 93.58, y: 25.23 },
-  { id: 13, name: "Rain St", faName: "خیابان Rain", type: "property", color: "#a1887f", defaultPrice: 200000, x: 93.58, y: 33.49 },
-  { id: 14, name: "Wind St", faName: "خیابان Wind", type: "property", color: "#00acc1", defaultPrice: 220000, x: 93.58, y: 41.75 },
-  { id: 15, name: "Leaf St", faName: "خیابان Leaf", type: "property", color: "#00acc1", defaultPrice: 220000, x: 93.58, y: 50.01 },
-  { id: 16, name: "Rose St", faName: "خیابان Rose", type: "property", color: "#00acc1", defaultPrice: 240000, x: 93.58, y: 58.26 },
-  { id: 17, name: "Mint St", faName: "خیابان Mint", type: "property", color: "#8bc34a", defaultPrice: 260000, x: 93.58, y: 66.52 },
-  { id: 18, name: "Luck", faName: "کیسه شانس (Luck)", type: "luck", color: "#e65100", defaultPrice: 0, x: 93.58, y: 74.78 },
-  { id: 19, name: "Fern St", faName: "خیابان Fern", type: "property", color: "#c62828", defaultPrice: 280000, x: 93.58, y: 83.04 },
+  { id: 11, name: "Red St", faName: "خیابان Red", type: "property", groupId: "indigo", groupName: "مجموعه سرمه‌ای (۲ تایی)", groupSize: 2, color: "#1e40af", defaultPrice: 180000, housePrice: 90000, houses: 0, x: 93.58, y: 16.97 },
+  { id: 12, name: "Ash Rd", faName: "جاده Ash", type: "property", groupId: "orange", groupName: "مجموعه نارنجی (۳ تایی)", groupSize: 3, color: "#ea580c", defaultPrice: 180000, housePrice: 90000, houses: 0, x: 93.58, y: 25.23 },
+  { id: 13, name: "Rain St", faName: "خیابان Rain", type: "property", groupId: "orange", groupName: "مجموعه نارنجی (۳ تایی)", groupSize: 3, color: "#ea580c", defaultPrice: 200000, housePrice: 100000, houses: 0, x: 93.58, y: 33.49 },
+  { id: 14, name: "Wind St", faName: "خیابان Wind", type: "property", groupId: "cyan", groupName: "مجموعه فیروزه‌ای (۳ تایی)", groupSize: 3, color: "#00acc1", defaultPrice: 220000, housePrice: 110000, houses: 0, x: 93.58, y: 41.75 },
+  { id: 15, name: "Leaf St", faName: "خیابان Leaf", type: "property", groupId: "orange", groupName: "مجموعه نارنجی (۳ تایی)", groupSize: 3, color: "#ea580c", defaultPrice: 220000, housePrice: 110000, houses: 0, x: 93.58, y: 50.01 },
+  { id: 16, name: "Rose St", faName: "خیابان Rose", type: "property", groupId: "cyan", groupName: "مجموعه فیروزه‌ای (۳ تایی)", groupSize: 3, color: "#00acc1", defaultPrice: 240000, housePrice: 120000, houses: 0, x: 93.58, y: 58.26 },
+  { id: 17, name: "Mint St", faName: "خیابان Mint", type: "property", groupId: "cyan", groupName: "مجموعه فیروزه‌ای (۳ تایی)", groupSize: 3, color: "#00acc1", defaultPrice: 260000, housePrice: 130000, houses: 0, x: 93.58, y: 66.52 },
+  { id: 18, name: "Luck", faName: "کیسه شانس (Luck)", type: "luck", color: "#e65100", defaultPrice: 0, houses: 0, x: 93.58, y: 74.78 },
+  { id: 19, name: "Fern St", faName: "خیابان Fern", type: "property", groupId: "red", groupName: "مجموعه قرمز (۳ تایی)", groupSize: 3, color: "#dc2626", defaultPrice: 280000, housePrice: 140000, houses: 0, x: 93.58, y: 83.04 },
 
   // Bottom-Right Corner (20)
-  { id: 20, name: "Checkpoint", faName: "چک‌پوینت (Checkpoint)", type: "checkpoint", color: "#00c853", defaultPrice: 0, x: 93.58, y: 93.58 },
+  { id: 20, name: "Checkpoint", faName: "چک‌پوینت (Checkpoint)", type: "checkpoint", color: "#00c853", defaultPrice: 0, houses: 0, x: 93.58, y: 93.58 },
 
   // Bottom Row (21 to 29)
-  { id: 21, name: "Ash St", faName: "خیابان Ash", type: "property", color: "#d32f2f", defaultPrice: 300000, x: 83.04, y: 93.58 },
-  { id: 22, name: "Elm St", faName: "خیابان Elm", type: "property", color: "#d32f2f", defaultPrice: 300000, x: 74.78, y: 93.58 },
-  { id: 23, name: "Pine St", faName: "خیابان Pine", type: "property", color: "#fbc02d", defaultPrice: 320000, x: 66.52, y: 93.58 },
-  { id: 24, name: "Chance", faName: "کارت شانس (Chance)", type: "chance", color: "#d50000", defaultPrice: 0, x: 58.26, y: 93.58 },
-  { id: 25, name: "Wall St", faName: "خیابان Wall", type: "property", color: "#fbc02d", defaultPrice: 320000, x: 50.01, y: 93.58 },
-  { id: 26, name: "Bay St", faName: "خیابان Bay", type: "property", color: "#d81b60", defaultPrice: 350000, x: 41.75, y: 93.58 },
-  { id: 27, name: "Hill St", faName: "خیابان Hill", type: "property", color: "#d81b60", defaultPrice: 350000, x: 33.49, y: 93.58 },
-  { id: 28, name: "Lake St", faName: "خیابان Lake", type: "property", color: "#bcaaa4", defaultPrice: 360000, x: 25.23, y: 93.58 },
-  { id: 29, name: "Hope St", faName: "خیابان Hope", type: "property", color: "#e91e63", defaultPrice: 380000, x: 16.97, y: 93.58 },
+  { id: 21, name: "Ash St", faName: "خیابان Ash", type: "property", groupId: "red", groupName: "مجموعه قرمز (۳ تایی)", groupSize: 3, color: "#dc2626", defaultPrice: 300000, housePrice: 150000, houses: 0, x: 83.04, y: 93.58 },
+  { id: 22, name: "Elm St", faName: "خیابان Elm", type: "property", groupId: "red", groupName: "مجموعه قرمز (۳ تایی)", groupSize: 3, color: "#dc2626", defaultPrice: 300000, housePrice: 150000, houses: 0, x: 74.78, y: 93.58 },
+  { id: 23, name: "Pine St", faName: "خیابان Pine", type: "property", groupId: "yellow", groupName: "مجموعه زرد (۲ تایی)", groupSize: 2, color: "#fbc02d", defaultPrice: 320000, housePrice: 160000, houses: 0, x: 66.52, y: 93.58 },
+  { id: 24, name: "Chance", faName: "کارت شانس (Chance)", type: "chance", color: "#d50000", defaultPrice: 0, houses: 0, x: 58.26, y: 93.58 },
+  { id: 25, name: "Wall St", faName: "خیابان Wall", type: "property", groupId: "yellow", groupName: "مجموعه زرد (۲ تایی)", groupSize: 2, color: "#fbc02d", defaultPrice: 320000, housePrice: 160000, houses: 0, x: 50.01, y: 93.58 },
+  { id: 26, name: "Bay St", faName: "خیابان Bay", type: "property", groupId: "pink", groupName: "مجموعه صورتی (۳ تایی)", groupSize: 3, color: "#d81b60", defaultPrice: 350000, housePrice: 175000, houses: 0, x: 41.75, y: 93.58 },
+  { id: 27, name: "Hill St", faName: "خیابان Hill", type: "property", groupId: "pink", groupName: "مجموعه صورتی (۳ تایی)", groupSize: 3, color: "#d81b60", defaultPrice: 350000, housePrice: 175000, houses: 0, x: 33.49, y: 93.58 },
+  { id: 28, name: "Lake St", faName: "خیابان Lake", type: "property", groupId: "brown", groupName: "مجموعه قهوه‌ای (۲ تایی)", groupSize: 2, color: "#795548", defaultPrice: 360000, housePrice: 180000, houses: 0, x: 25.23, y: 93.58 },
+  { id: 29, name: "Hope St", faName: "خیابان Hope", type: "property", groupId: "pink", groupName: "مجموعه صورتی (۳ تایی)", groupSize: 3, color: "#d81b60", defaultPrice: 380000, housePrice: 190000, houses: 0, x: 16.97, y: 93.58 },
 
   // Bottom-Left Corner (30)
-  { id: 30, name: "Go To Jail", faName: "برو به زندان", type: "gotojail", color: "#b71c1c", defaultPrice: 0, x: 6.42, y: 93.58 },
+  { id: 30, name: "Go To Jail", faName: "برو به زندان", type: "gotojail", color: "#b71c1c", defaultPrice: 0, houses: 0, x: 6.42, y: 93.58 },
 
   // Left Column (31 to 39)
-  { id: 31, name: "Grand Ave", faName: "بلوار Grand", type: "property", color: "#795548", defaultPrice: 400000, x: 6.42, y: 83.04 },
-  { id: 32, name: "Main St", faName: "خیابان Main", type: "property", color: "#3949ab", defaultPrice: 400000, x: 6.42, y: 74.78 },
-  { id: 33, name: "Mill St", faName: "خیابان Mill", type: "property", color: "#3949ab", defaultPrice: 420000, x: 6.42, y: 66.52 },
-  { id: 34, name: "Doc St", faName: "خیابان Doc", type: "property", color: "#3949ab", defaultPrice: 420000, x: 6.42, y: 58.26 },
-  { id: 35, name: "Map St", faName: "خیابان Map", type: "property", color: "#7cb342", defaultPrice: 450000, x: 6.42, y: 50.01 },
-  { id: 36, name: "Chance", faName: "کارت شانس (Chance)", type: "chance", color: "#d50000", defaultPrice: 0, x: 6.42, y: 41.75 },
-  { id: 37, name: "Bus St", faName: "خیابان Bus", type: "property", color: "#424242", defaultPrice: 480000, x: 6.42, y: 33.49 },
-  { id: 38, name: "Star Rd", faName: "جاده Star", type: "property", color: "#424242", defaultPrice: 480000, x: 6.42, y: 25.23 },
-  { id: 39, name: "Moon St", faName: "خیابان Moon", type: "property", color: "#6a1b9a", defaultPrice: 500000, x: 6.42, y: 16.97 }
+  { id: 31, name: "Grand Ave", faName: "بلوار Grand", type: "property", groupId: "brown", groupName: "مجموعه قهوه‌ای (۲ تایی)", groupSize: 2, color: "#795548", defaultPrice: 400000, housePrice: 200000, houses: 0, x: 6.42, y: 83.04 },
+  { id: 32, name: "Main St", faName: "خیابان Main", type: "property", groupId: "blue", groupName: "مجموعه آبی (۳ تایی)", groupSize: 3, color: "#3949ab", defaultPrice: 400000, housePrice: 200000, houses: 0, x: 6.42, y: 74.78 },
+  { id: 33, name: "Mill St", faName: "خیابان Mill", type: "property", groupId: "blue", groupName: "مجموعه آبی (۳ تایی)", groupSize: 3, color: "#3949ab", defaultPrice: 420000, housePrice: 210000, houses: 0, x: 6.42, y: 66.52 },
+  { id: 34, name: "Doc St", faName: "خیابان Doc", type: "property", groupId: "blue", groupName: "مجموعه آبی (۳ تایی)", groupSize: 3, color: "#3949ab", defaultPrice: 420000, housePrice: 210000, houses: 0, x: 6.42, y: 58.26 },
+  { id: 35, name: "Map St", faName: "خیابان Map", type: "property", groupId: "dark_grey", groupName: "مجموعه خاکستری (۳ تایی)", groupSize: 3, color: "#424242", defaultPrice: 450000, housePrice: 225000, houses: 0, x: 6.42, y: 50.01 },
+  { id: 36, name: "Chance", faName: "کارت شانس (Chance)", type: "chance", color: "#d50000", defaultPrice: 0, houses: 0, x: 6.42, y: 41.75 },
+  { id: 37, name: "Bus St", faName: "خیابان Bus", type: "property", groupId: "dark_grey", groupName: "مجموعه خاکستری (۳ تایی)", groupSize: 3, color: "#424242", defaultPrice: 480000, housePrice: 240000, houses: 0, x: 6.42, y: 33.49 },
+  { id: 38, name: "Star Rd", faName: "جاده Star", type: "property", groupId: "dark_grey", groupName: "مجموعه خاکستری (۳ تایی)", groupSize: 3, color: "#424242", defaultPrice: 480000, housePrice: 240000, houses: 0, x: 6.42, y: 25.23 },
+  { id: 39, name: "Moon St", faName: "خیابان Moon", type: "property", groupId: "indigo", groupName: "مجموعه سرمه‌ای (۲ تایی)", groupSize: 2, color: "#1e40af", defaultPrice: 500000, housePrice: 250000, houses: 0, x: 6.42, y: 16.97 }
 ];
 
 // Helper to round money amounts to clean thousands
@@ -66,7 +166,6 @@ function generateProportionalChanceCards(startingCash, player) {
 
   const profitSmall = roundToThousands(startingCash * 0.05);
   const profitMedium = roundToThousands(startingCash * 0.08);
-  const taxMedium = -roundToThousands(startingCash * 0.04);
   const feeSmall = -roundToThousands(startingCash * 0.02);
 
   return [
@@ -179,6 +278,7 @@ const PLAYER_COLORS = [
 ];
 
 window.GAME_DATA = {
+  PROPERTY_GROUPS,
   DEFAULT_TILES,
   generateProportionalChanceCards,
   generateProportionalLuckCards,

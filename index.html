@@ -24,6 +24,12 @@
       <p class="text-slate-400 text-sm md:text-base font-medium">
         اپلیکیشن جامع بانکداری، املاک و مدیریت بازی ونچر
       </p>
+      <div class="mt-4 flex items-center justify-center gap-3">
+        <button id="btnSetupDownload" type="button" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border border-blue-400/40 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 shadow-lg shadow-blue-600/20 transition transform active:scale-95">
+          <span>📥</span>
+          <span>دانلود مستقیم فایل بازی (HTML آفلاین)</span>
+        </button>
+      </div>
     </header>
 
     <div class="space-y-8 flex-1">
@@ -187,6 +193,10 @@
 
         <!-- Quick Game Controls -->
         <div class="flex items-center gap-2">
+          <button id="btnDownloadHtml" type="button" class="p-2 sm:px-3 sm:py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 border border-blue-400/40 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition shadow-sm" title="دانلود مستقیم فایل بازی (HTML آفلاین)">
+            <span>📥</span>
+            <span class="hidden sm:inline">دانلود مستقیم بازی</span>
+          </button>
           <button id="btnOpenBanker" type="button" class="p-2 sm:px-3 sm:py-2 bg-black/40 hover:bg-black/60 rounded-xl border border-white/20 text-white text-xs font-semibold flex items-center gap-1.5 transition">
             <span>🏦</span>
             <span class="hidden sm:inline">بانک و دارایی‌ها</span>
@@ -294,6 +304,22 @@
               class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none text-slate-300 font-bold text-sm transition">
               پایان نوبت و نفر بعدی ⏭️
             </button>
+
+            <!-- House Buying Button (دکمه خرید خانه هنگام اسکرول به پایین) -->
+            <div class="pt-3 border-t border-slate-700/60 mt-3 text-right">
+              <button id="btnBuyHouses" type="button" disabled
+                class="w-full py-3 px-3.5 rounded-xl font-bold text-sm transition flex items-center justify-between shadow-lg opacity-40 cursor-not-allowed bg-slate-800 text-slate-400 border border-slate-700/60"
+                title="برای خرید خانه باید تمام زمین‌های ۲ تایی یا ۳ تایی یک رنگ را داشته باشید">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-xl">🏠</span>
+                  <div class="text-right">
+                    <div class="font-black text-sm">خرید خانه (ساخت و ساز)</div>
+                    <div id="btnBuyHousesSubtitle" class="text-[11px] text-slate-400 font-normal">نیازمند مالکیت کامل ۲ یا ۳ زمین یک‌رنگ</div>
+                  </div>
+                </div>
+                <span id="buyHousesBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400 font-mono">غیرفعال 🔒</span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -549,6 +575,48 @@
 
       <div class="overflow-y-auto flex-1 space-y-4 pr-1" id="bankerPlayersContainer">
         <!-- Dynamic player portfolio cards -->
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. BUY HOUSES MODAL (منوی خرید خانه و ارتقای املاک) -->
+  <div id="modalBuyHouses" class="modal-overlay hidden">
+    <div class="glass-panel max-w-2xl w-full max-h-[90vh] rounded-2xl p-6 flex flex-col border border-emerald-500/50 shadow-2xl bg-slate-900 animate-popIn">
+      <div class="flex items-center justify-between pb-4 mb-3 border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl border border-emerald-500/30">
+            🏠
+          </div>
+          <div>
+            <h3 class="text-xl font-black text-white flex items-center gap-2">
+              <span>خرید خانه و ارتقای املاک</span>
+              <span id="buyHousesPlayerBadge" class="text-xs px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/30"></span>
+            </h3>
+            <p class="text-xs text-slate-400">
+              زمین‌هایی که تمام ۲ یا ۳ رنگ آن‌ها را خریداری کرده‌اید در این منو نمایش داده شده‌اند.
+            </p>
+          </div>
+        </div>
+        <button id="btnCloseBuyHouses" type="button" class="text-slate-400 hover:text-white text-2xl p-1.5 transition">
+          ✕
+        </button>
+      </div>
+
+      <!-- Player Cash and Rule Reminder -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 mb-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="text-slate-400">موجودی نقدی شما:</span>
+          <span id="buyHousesPlayerCash" class="font-black text-emerald-400 text-base dir-ltr">$1,000,000</span>
+        </div>
+        <div class="text-amber-300 flex items-center gap-1.5 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/20">
+          <span>⚠️</span>
+          <span>حداقل خرید خانه: زمین ۲ تایی = ۲ خانه | زمین ۳ تایی = ۳ خانه</span>
+        </div>
+      </div>
+
+      <!-- Container of Eligible Groups -->
+      <div id="eligibleGroupsContainer" class="overflow-y-auto flex-1 space-y-4 pr-1">
+        <!-- Rendered dynamically -->
       </div>
     </div>
   </div>

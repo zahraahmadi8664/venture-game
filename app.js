@@ -59,6 +59,16 @@
   const btnReturnSetup = document.getElementById('btnReturnSetup');
   const btnOpenBanker = document.getElementById('btnOpenBanker');
   const btnManualLoan = document.getElementById('btnManualLoan');
+  const btnDownloadHtml = document.getElementById('btnDownloadHtml');
+  const btnSetupDownload = document.getElementById('btnSetupDownload');
+  const btnBuyHouses = document.getElementById('btnBuyHouses');
+  const btnBuyHousesSubtitle = document.getElementById('btnBuyHousesSubtitle');
+  const buyHousesBadge = document.getElementById('buyHousesBadge');
+  const modalBuyHouses = document.getElementById('modalBuyHouses');
+  const buyHousesPlayerBadge = document.getElementById('buyHousesPlayerBadge');
+  const buyHousesPlayerCash = document.getElementById('buyHousesPlayerCash');
+  const eligibleGroupsContainer = document.getElementById('eligibleGroupsContainer');
+  const btnCloseBuyHouses = document.getElementById('btnCloseBuyHouses');
 
   // DOM Elements - Modals
   const modalLandPurchase = document.getElementById('modalLandPurchase');
@@ -158,7 +168,7 @@
           <div class="w-4 h-8 rounded" style="background-color: ${prop.color};"></div>
           <div>
             <div class="font-bold text-sm text-slate-200">${prop.faName} (${prop.name})</div>
-            <div class="text-[11px] text-slate-500">شماره کاشی: ${prop.id}</div>
+            <div class="text-[11px] text-slate-500">شماره کاشی: ${prop.id} • <span class="font-semibold text-slate-400">${prop.groupName || ""}</span></div>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
@@ -405,11 +415,15 @@
     // Play welcome sound
     window.gameAudio.playCashChime();
 
+    // Reset all tile houses for new game
+    gameTiles.forEach(t => { if (t.type === 'property') t.houses = 0; });
+
     // Render game board, hotspots, and state
     renderBoardHotspots();
     updateActivePlayerDisplay();
     renderBoardTokens();
     renderBoardOwnerMarkers();
+    renderBoardHouses();
     renderMiniPlayers();
     renderDiceFaces(1, 1);
 
@@ -508,7 +522,11 @@
     btnRollDice.classList.toggle('opacity-50', diceRolled);
     btnEndTurn.disabled = !diceRolled;
 
+    // Update house buying button state (enabled if player owns full 2 or 3 land set)
+    updateBuyHousesButton(player);
+
     renderMiniPlayers();
+    renderBoardHouses();
   }
 
   // Highlight specific tile on board
@@ -561,6 +579,8 @@
         boardOverlay.appendChild(token);
       });
     });
+
+    renderBoardHouses();
   }
 
   // Render ownership flags / badges on board tiles
@@ -955,6 +975,13 @@
     const deduction = Math.round(originalPrice * 0.10);
     const payout = originalPrice - deduction;
 
+    // If property had houses, refund 50% of house cost and reset
+    if (pendingSellTile.houses > 0) {
+      const houseRefund = Math.round((pendingSellTile.houses * (pendingSellTile.housePrice || 50000)) * 0.5);
+      player.cash += houseRefund;
+      pendingSellTile.houses = 0;
+    }
+
     // Remove from player's properties
     player.properties = player.properties.filter(id => id !== pendingSellTile.id);
     player.cash += payout;
@@ -1067,13 +1094,53 @@
   // ----------------------------------------------------
   // 5. RENT PAYMENT LOGIC
   // ----------------------------------------------------
+  function calculateRent(tile, player) {
+    const houses = tile.houses || 0;
+    const baseRent = Math.max(5000, Math.round(tile.defaultPrice * 0.15));
+
+    const owner = players.find(p => p.properties.includes(tile.id));
+    let ownsAllGroup = false;
+    if (owner && tile.groupId && window.GAME_DATA.PROPERTY_GROUPS && window.GAME_DATA.PROPERTY_GROUPS[tile.groupId]) {
+      const grp = window.GAME_DATA.PROPERTY_GROUPS[tile.groupId];
+      ownsAllGroup = grp.tileIds.every(id => owner.properties.includes(id));
+    }
+
+    let rent = baseRent;
+    if (houses > 0) {
+      const multipliers = [1, 2.5, 4.5, 7.0, 10.0, 15.0];
+      const mult = multipliers[Math.min(houses, 5)] || (1 + houses * 2);
+      rent = Math.round(baseRent * mult);
+    } else if (ownsAllGroup) {
+      rent = baseRent * 2;
+    }
+
+    return Math.round(rent / 1000) * 1000;
+  }
+
+  function calculateRentWithHouses(tile, houseCount) {
+    const baseRent = Math.max(5000, Math.round(tile.defaultPrice * 0.15));
+    const multipliers = [1, 2.5, 4.5, 7.0, 10.0, 15.0];
+    const mult = multipliers[Math.min(houseCount, 5)] || (1 + houseCount * 2);
+    const rent = Math.round(baseRent * mult);
+    return Math.round(rent / 1000) * 1000;
+  }
+
   function handleRentPayment(player, owner, tile) {
-    const rentAmount = Math.max(5000, Math.round(tile.defaultPrice * 0.15));
+    const rentAmount = calculateRent(tile, player);
+    const houses = tile.houses || 0;
     pendingRentData = { player, owner, tile, rentAmount };
 
     rentLandName.textContent = `${tile.faName} (${tile.name})`;
     rentOwnerName.textContent = owner.name;
     rentAmountText.textContent = formatMoney(rentAmount);
+
+    // If houses exist, show notice on rent modal
+    let rentInfoHtml = `این ملک متعلق به <strong id="rentOwnerName" class="text-emerald-400">${owner.name}</strong> است.`;
+    if (houses > 0) {
+      rentInfoHtml += `<br><span class="text-emerald-300 font-bold mt-1 inline-block">🏠 دارای ${houses} خانه ساخته‌شده (کرایه افزایش یافته است)</span>`;
+    }
+    const rentDescEl = modalRentPayment.querySelector('p');
+    if (rentDescEl) rentDescEl.innerHTML = rentInfoHtml;
 
     modalRentPayment.classList.remove('hidden');
   }
@@ -1179,7 +1246,9 @@
 
       const propBadges = p.properties.map(id => {
         const t = gameTiles.find(x => x.id === id);
-        return t ? `<span class="px-2 py-0.5 rounded text-[11px] font-bold text-white shadow-sm" style="background-color: ${t.color};">${t.faName} (${formatMoney(t.defaultPrice)})</span>` : '';
+        if (!t) return '';
+        const houseLabel = (t.houses && t.houses > 0) ? ` [🏠×${t.houses}]` : '';
+        return `<span class="px-2 py-0.5 rounded text-[11px] font-bold text-white shadow-sm" style="background-color: ${t.color};">${t.faName}${houseLabel} (${formatMoney(t.defaultPrice)})</span>`;
       }).join(' ');
 
       const totalPropValue = p.properties.reduce((sum, id) => {
@@ -1327,6 +1396,300 @@
       e.currentTarget.classList.add('bg-cyan-600/30', 'text-cyan-300', 'border', 'border-cyan-500/40', 'font-bold');
     });
   });
+
+  // ----------------------------------------------------
+  // HOUSE BUYING / MONOPOLY LOGIC (خرید خانه در مجموعه‌های کامل)
+  // ----------------------------------------------------
+  function getPlayerCompletedGroups(player) {
+    if (!player || !player.properties) return [];
+    const groups = window.GAME_DATA.PROPERTY_GROUPS;
+    if (!groups) return [];
+    const completed = [];
+    for (const [gid, grp] of Object.entries(groups)) {
+      const ownsAll = grp.tileIds.every(id => player.properties.includes(id));
+      if (ownsAll) {
+        completed.push(grp);
+      }
+    }
+    return completed;
+  }
+
+  function updateBuyHousesButton(player) {
+    if (!btnBuyHouses) return;
+    const completedGroups = getPlayerCompletedGroups(player);
+
+    if (completedGroups.length === 0) {
+      // Grayed out (غیرفعال)
+      btnBuyHouses.disabled = true;
+      btnBuyHouses.className = 'w-full py-3 px-3.5 rounded-xl font-bold text-sm transition flex items-center justify-between shadow-lg opacity-40 cursor-not-allowed bg-slate-800 text-slate-400 border border-slate-700/60';
+      if (btnBuyHousesSubtitle) {
+        btnBuyHousesSubtitle.textContent = 'برای خرید خانه باید تمام زمین‌های ۲ تایی یا ۳ تایی یک رنگ را داشته باشید';
+      }
+      if (buyHousesBadge) {
+        buyHousesBadge.textContent = 'غیرفعال 🔒';
+        buyHousesBadge.className = 'text-xs px-2 py-0.5 rounded-full bg-slate-700 text-slate-400 font-mono';
+      }
+    } else {
+      // Active and clickable before/after roll!
+      btnBuyHouses.disabled = false;
+      btnBuyHouses.className = 'w-full py-3 px-3.5 rounded-xl font-bold text-sm transition flex items-center justify-between shadow-lg bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 hover:from-emerald-500 hover:to-teal-400 text-white border border-emerald-400/50 shadow-emerald-600/30 transform active:scale-95 cursor-pointer animate-pulse';
+      if (btnBuyHousesSubtitle) {
+        btnBuyHousesSubtitle.textContent = `${completedGroups.length} مجموعه زمین رنگی آماده ساخت و ارتقای خانه ✨`;
+      }
+      if (buyHousesBadge) {
+        buyHousesBadge.textContent = `${completedGroups.length} مجموعه آماده 🏠`;
+        buyHousesBadge.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 font-bold border border-emerald-400/40';
+      }
+    }
+  }
+
+  function openBuyHousesModal() {
+    const player = getActivePlayer();
+    if (!player) return;
+    const completedGroups = getPlayerCompletedGroups(player);
+    if (completedGroups.length === 0) {
+      window.gameAudio.playBuzzer();
+      showToast('شما هنوز تمام زمین‌های ۲ تایی یا ۳ تایی یک رنگ را تکمیل نکرده‌اید!', '🔒');
+      return;
+    }
+
+    if (buyHousesPlayerBadge) {
+      buyHousesPlayerBadge.textContent = player.name;
+      buyHousesPlayerBadge.style.backgroundColor = player.color;
+    }
+    if (buyHousesPlayerCash) {
+      buyHousesPlayerCash.textContent = formatMoney(player.cash);
+    }
+    eligibleGroupsContainer.innerHTML = '';
+
+    completedGroups.forEach(grp => {
+      const groupCard = document.createElement('div');
+      groupCard.className = 'glass-card p-4 rounded-xl border border-slate-700/80 space-y-3.5 bg-slate-950/70 shadow-lg';
+
+      const tiles = grp.tileIds.map(id => gameTiles.find(t => t.id === id)).filter(Boolean);
+      const totalGroupHouses = tiles.reduce((sum, t) => sum + (t.houses || 0), 0);
+      const housePrice = tiles[0] ? (tiles[0].housePrice || Math.round(tiles[0].defaultPrice * 0.5)) : 50000;
+      const minBatchHouses = grp.size; // 2 for 2-tile, 3 for 3-tile
+      const batchCost = housePrice * minBatchHouses;
+      const canAffordBatch = player.cash >= batchCost;
+
+      let tilesHtml = '';
+      tiles.forEach(tile => {
+        const houses = tile.houses || 0;
+        const nextRent = calculateRentWithHouses(tile, houses + 1);
+        const canAffordSingle = player.cash >= (tile.housePrice || housePrice);
+
+        tilesHtml += `
+          <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-slate-700 transition flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-3.5 h-7 rounded shadow-sm" style="background-color: ${tile.color};"></div>
+                <div>
+                  <div class="font-bold text-white text-sm">${tile.faName} (${tile.name})</div>
+                  <div class="text-[11px] text-slate-400">قیمت زمین: ${formatMoney(tile.defaultPrice)}</div>
+                </div>
+              </div>
+              <div class="text-right">
+                <span class="px-2 py-0.5 rounded text-xs font-bold ${houses > 0 ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-400'}">
+                  ${houses > 0 ? `🏠 × ${houses} خانه` : 'بدون خانه'}
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 bg-black/50 p-2 rounded-lg text-[11px] text-slate-300">
+              <div>
+                <span class="text-slate-500">هزینه هر خانه:</span>
+                <div class="font-bold text-amber-300 dir-ltr">${formatMoney(tile.housePrice || housePrice)}</div>
+              </div>
+              <div>
+                <span class="text-slate-500">کرایه با +۱ خانه:</span>
+                <div class="font-bold text-emerald-400 dir-ltr">${formatMoney(nextRent)}</div>
+              </div>
+            </div>
+
+            <button type="button" data-tile-id="${tile.id}" data-house-cost="${tile.housePrice || housePrice}"
+              class="btn-buy-single-house w-full py-2 px-2.5 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 ${canAffordSingle ? 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 active:scale-95 cursor-pointer' : 'bg-slate-900/60 text-slate-600 cursor-not-allowed border border-slate-800'}">
+              <span>🏠</span>
+              <span>خرید ۱ خانه (${formatMoney(tile.housePrice || housePrice)})</span>
+            </button>
+          </div>
+        `;
+      });
+
+      groupCard.innerHTML = `
+        <div class="flex items-center justify-between flex-wrap gap-2 pb-2.5 border-b border-slate-800">
+          <div class="flex items-center gap-2.5">
+            <div class="w-5 h-5 rounded-full shadow-md" style="background-color: ${grp.color};"></div>
+            <div>
+              <div class="font-black text-white text-base">${grp.name} (${grp.size} تایی)</div>
+              <div class="text-xs text-slate-400">${grp.desc}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+              کل خانه‌های این مجموعه: ${totalGroupHouses} 🏠
+            </span>
+            <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30">
+              حداقل خرید بسته: ${grp.size} خانه
+            </span>
+          </div>
+        </div>
+
+        <!-- Lands Grid inside group -->
+        <div class="grid grid-cols-1 ${grp.size === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-2.5">
+          ${tilesHtml}
+        </div>
+
+        <!-- Primary Group Action: Buy minimum batch (2 houses for 2-tile, 3 houses for 3-tile) -->
+        <div class="pt-2">
+          <button type="button" data-group-id="${grp.id}" data-batch-cost="${batchCost}" data-min-houses="${minBatchHouses}"
+            class="btn-buy-group-batch w-full py-3 px-4 rounded-xl font-black text-xs sm:text-sm shadow-lg transition flex items-center justify-center gap-2 ${canAffordBatch ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-700/20 active:scale-95 cursor-pointer' : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/50'}">
+            <span>🏘️</span>
+            <span>خرید حداقل ${minBatchHouses} خانه برای تمام زمین‌های این مجموعه (هزینه کل: ${formatMoney(batchCost)})</span>
+          </button>
+          ${!canAffordBatch ? `<div class="text-[11px] text-red-400 text-center mt-1.5 font-semibold">موجودی کافی نیست (نیاز به ${formatMoney(batchCost)}، موجودی فعلی: ${formatMoney(player.cash)})</div>` : ''}
+        </div>
+      `;
+
+      eligibleGroupsContainer.appendChild(groupCard);
+    });
+
+    // Wire single house purchase buttons
+    eligibleGroupsContainer.querySelectorAll('.btn-buy-single-house').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const tileId = parseInt(e.currentTarget.dataset.tileId, 10);
+        const cost = parseInt(e.currentTarget.dataset.houseCost, 10);
+        buyHouseForSingleTile(tileId, cost);
+      });
+    });
+
+    // Wire group batch purchase buttons
+    eligibleGroupsContainer.querySelectorAll('.btn-buy-group-batch').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const groupId = e.currentTarget.dataset.groupId;
+        const batchCost = parseInt(e.currentTarget.dataset.batchCost, 10);
+        buyHousesForGroupBatch(groupId, batchCost);
+      });
+    });
+
+    modalBuyHouses.classList.remove('hidden');
+  }
+
+  function buyHousesForGroupBatch(groupId, batchCost) {
+    const player = getActivePlayer();
+    if (!player) return;
+    const grp = window.GAME_DATA.PROPERTY_GROUPS[groupId];
+    if (!grp) return;
+
+    if (player.cash < batchCost) {
+      window.gameAudio.playBuzzer();
+      showToast(`موجودی شما برای خرید ${grp.size} خانه کافی نیست!`, '⚠️');
+      return;
+    }
+
+    player.cash -= batchCost;
+
+    const tiles = grp.tileIds.map(id => gameTiles.find(t => t.id === id)).filter(Boolean);
+    tiles.forEach(t => {
+      t.houses = (t.houses || 0) + 1;
+    });
+
+    window.gameAudio.playCashChime();
+    showToast(`تعداد ${grp.size} خانه در ${grp.name} با موفقیت ساخته شد!`, '🏠');
+    addGameLog(`🏠 ${player.name} تعداد ${grp.size} خانه در ${grp.name} ساخت. مبلغ ${formatMoney(batchCost)} پرداخت شد.`, true);
+
+    updateActivePlayerDisplay();
+    renderBoardTokens();
+    renderBoardHouses();
+    openBuyHousesModal();
+  }
+
+  function buyHouseForSingleTile(tileId, cost) {
+    const player = getActivePlayer();
+    if (!player) return;
+    const tile = gameTiles.find(t => t.id === tileId);
+    if (!tile) return;
+
+    if (player.cash < cost) {
+      window.gameAudio.playBuzzer();
+      showToast(`موجودی نقدی کافی نیست!`, '⚠️');
+      return;
+    }
+
+    player.cash -= cost;
+    tile.houses = (tile.houses || 0) + 1;
+
+    window.gameAudio.playCashChime();
+    showToast(`۱ خانه جدید برای ${tile.faName} ساخته شد!`, '🏠');
+    addGameLog(`🏠 ${player.name} ۱ خانه برای ملک "${tile.name}" ساخت. مبلغ ${formatMoney(cost)} پرداخت شد.`);
+
+    updateActivePlayerDisplay();
+    renderBoardTokens();
+    renderBoardHouses();
+    openBuyHousesModal();
+  }
+
+  // Render houses on board overlay
+  function renderBoardHouses() {
+    boardOverlay.querySelectorAll('.tile-house-marker').forEach(el => el.remove());
+
+    gameTiles.forEach(tile => {
+      if (tile.type === 'property' && tile.houses > 0) {
+        const marker = document.createElement('div');
+        marker.className = 'tile-house-marker';
+        marker.style.left = `${tile.x}%`;
+        marker.style.top = `calc(${tile.y}% - 14px)`;
+        marker.title = `${tile.faName}: دارای ${tile.houses} خانه`;
+        marker.innerHTML = `<span>🏠</span><span>${tile.houses}</span>`;
+        boardOverlay.appendChild(marker);
+      }
+    });
+  }
+
+  // Direct Download HTML Helper
+  function triggerHtmlDownload() {
+    fetch('venture_game.html')
+      .then(res => {
+        if (res.ok) return res.blob();
+        throw new Error('Fallback');
+      })
+      .then(blob => {
+        downloadBlob(blob, 'venture_game.html');
+      })
+      .catch(() => {
+        const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        downloadBlob(blob, 'venture_game.html');
+      });
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('دانلود مستقیم فایل آفلاین بازی آغاز شد! 📥', '✅');
+  }
+
+  // Event Listeners for Houses and Downloads
+  if (btnBuyHouses) {
+    btnBuyHouses.addEventListener('click', openBuyHousesModal);
+  }
+  if (btnCloseBuyHouses) {
+    btnCloseBuyHouses.addEventListener('click', () => {
+      modalBuyHouses.classList.add('hidden');
+    });
+  }
+  if (btnDownloadHtml) {
+    btnDownloadHtml.addEventListener('click', triggerHtmlDownload);
+  }
+  if (btnSetupDownload) {
+    btnSetupDownload.addEventListener('click', triggerHtmlDownload);
+  }
 
   // Initial Boot
   renderPropertyPrices();
