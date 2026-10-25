@@ -14,6 +14,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Critical Display Utilities: Guarantees offline & mobile compatibility */
+.hidden,
+[hidden],
+.modal-overlay.hidden,
+.toast-notice.hidden,
+.tile-highlight.hidden,
+#gameView.hidden,
+#setupView.hidden,
+#loanTakeSection.hidden,
+#loanRepaySection.hidden,
+#loanWarningMsg.hidden {
+  display: none !important;
+}
+
 body {
   background-color: #0f172a;
   color: #f8fafc;
@@ -341,6 +355,10 @@ body {
 }
 
 /* Modals Overlay */
+.modal-overlay.hidden {
+  display: none !important;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;

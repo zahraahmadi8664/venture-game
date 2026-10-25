@@ -2231,7 +2231,24 @@
     btnSetupDownload.addEventListener('click', triggerHtmlDownload);
   }
 
-  // Initial Boot
+  // Initial Boot: explicitly hide all modals and overlays on startup
+  [
+    modalLandPurchase,
+    modalSellProperty,
+    modalNoMoney,
+    modalLoanInput,
+    modalCardEvent,
+    modalRentPayment,
+    modalBanker,
+    modalBuyHouses,
+    modalBuyHotel,
+    modalConfirmHotel,
+    toastNotice,
+    tileHighlight
+  ].forEach(el => {
+    if (el) el.classList.add('hidden');
+  });
+
   renderPropertyPrices();
   renderPlayers();
   renderTurnOrder();
