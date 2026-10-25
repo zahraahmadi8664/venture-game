@@ -221,6 +221,35 @@ body {
   }
 }
 
+/* Tile Hotel Marker (نمایش هتل روی تخته بازی) */
+.tile-hotel-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  border: 1.5px solid #fbbf24;
+  padding: 1.5px 5px;
+  border-radius: 6px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.8), 0 0 10px rgba(245, 158, 11, 0.6);
+  font-size: 11px;
+  font-weight: 900;
+  color: #fef08a;
+  z-index: 17;
+  pointer-events: none;
+  animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .tile-hotel-marker {
+    font-size: 9px;
+    padding: 1px 3px;
+  }
+}
+
 /* 3D Dice Styling & Animation */
 .dice-container {
   display: flex;
