@@ -2684,7 +2684,14 @@ window.GAME_DATA = {
   // ----------------------------------------------------
   function openLoanModal() {
     loanWarningMsg.classList.add('hidden');
-    inputLoanAmount.value = 10000;
+    const defLoan = roundRent(Math.round(startingCash * 0.15), startingCash);
+    inputLoanAmount.value = defLoan;
+    const maxLoan = roundRent(Math.round(startingCash * 0.50), startingCash);
+    inputLoanAmount.max = maxLoan;
+    const pEl = modalLoanInput.querySelector('p');
+    if (pEl) {
+      pEl.textContent = `مبلغ مورد نظر وام را وارد کنید (حداکثر ۵۰٪ سرمایه اولیه: ${formatMoney(maxLoan)}).`;
+    }
     modalLoanInput.classList.remove('hidden');
   }
 
@@ -2714,9 +2721,10 @@ window.GAME_DATA = {
       return;
     }
 
-    if (requestedAmount > 20000) {
+    const maxAllowedLoan = Math.max(100, Math.round(startingCash * 0.50));
+    if (requestedAmount > maxAllowedLoan) {
       window.gameAudio.playBuzzer();
-      loanWarningText.textContent = 'حداکثر وام ۲۰ هزار دلاره!';
+      loanWarningText.textContent = `حداکثر سقف مجاز وام ${formatMoney(maxAllowedLoan)} است (۵۰٪ سرمایه اولیه)!`;
       loanWarningMsg.classList.remove('hidden');
       return;
     }
@@ -2758,18 +2766,33 @@ window.GAME_DATA = {
   });
 
   // ----------------------------------------------------
-  // 5. RENT PAYMENT LOGIC
+  // 5. RENT PAYMENT LOGIC (فرمول متوازن و منطقی کرایه متناسب با سرمایه اولیه، قیمت زمین، خانه و هتل)
+  // قانون تعادل: نه خریدار زمین و هتل متضرر شود و نه بازیکن فرودآمده یک‌شبه ورشکست گردد!
   // ----------------------------------------------------
-  function calculateRent(tile, player) {
-    const baseRent = Math.max(5000, Math.round(tile.defaultPrice * 0.15));
-
-    // If property has a hotel: maximum rent
-    if (tile.hasHotel) {
-      const hotelRent = Math.max(Math.round(baseRent * 16), Math.round((tile.hotelPrice || 250000) * 1.5));
-      return Math.round(hotelRent / 1000) * 1000;
+  function roundRent(amount, sCash) {
+    const s = sCash || 1000000;
+    if (s <= 2500) {
+      return Math.max(1, Math.round(amount / 5) * 5);
+    } else if (s <= 15000) {
+      return Math.max(5, Math.round(amount / 25) * 25);
+    } else if (s <= 75000) {
+      return Math.max(20, Math.round(amount / 100) * 100);
+    } else {
+      return Math.max(1000, Math.round(amount / 1000) * 1000);
     }
+  }
 
-    const houses = tile.houses || 0;
+  function calculateRent(tile, player) {
+    if (!tile || tile.type !== 'property') return 0;
+
+    const S = Math.max(100, startingCash || 1000000);
+    const L = Math.max(10, tile.defaultPrice || Math.round(S * 0.25));
+    const H = Math.max(10, tile.housePrice || Math.round(L * 0.5));
+    const T = Math.max(10, tile.hotelPrice || Math.round(L * 0.75));
+
+    // کرایه پایه زمین بدون خانه (حدود ۷.۵٪ تا ۹٪ ارزش خرید زمین)
+    const baseRent = Math.max(1, Math.round(L * 0.08));
+
     const owner = players.find(p => p.properties.includes(tile.id));
     let ownsAllGroup = false;
     if (owner && tile.groupId && window.GAME_DATA.PROPERTY_GROUPS && window.GAME_DATA.PROPERTY_GROUPS[tile.groupId]) {
@@ -2778,23 +2801,60 @@ window.GAME_DATA = {
     }
 
     let rent = baseRent;
-    if (houses > 0) {
-      const multipliers = [1, 2.5, 4.5, 7.0, 10.0, 15.0];
-      const mult = multipliers[Math.min(houses, 5)] || (1 + houses * 2);
-      rent = Math.round(baseRent * mult);
+
+    if (tile.hasHotel) {
+      // هتل: اوج سرمایه‌گذاری مالک (زمین + ۳ خانه + هتل)
+      // ضریب ارزش خیابان (خیابان‌های گران‌تر کرایه هتل بالاتری دارند)
+      const landWeight = Math.min(1.25, Math.max(0.75, L / (S * 0.35)));
+      // بازده سرمایه پرداخت‌شده برای هتل و خانه‌ها:
+      const investmentReturn = baseRent + Math.round(H * 1.3) + Math.round(T * 0.90);
+      // سهم منصفانه از سرمایه اولیه (~۴۸٪ سرمایه اولیه، تا بازیکن در ۱ پرتاب تاس ورشکست نشود):
+      const targetHotelRent = Math.round(S * 0.48 * landWeight);
+      const minHotelRent = Math.round(S * 0.38);
+      const maxHotelRent = Math.round(S * 0.54);
+
+      rent = Math.min(maxHotelRent, Math.max(minHotelRent, Math.round((investmentReturn + targetHotelRent) / 2)));
+    } else if (tile.houses > 0) {
+      const hCount = Math.min(3, tile.houses);
+      const landWeight = Math.min(1.25, Math.max(0.75, L / (S * 0.35)));
+
+      if (hCount === 1) {
+        // ۱ خانه: حدود ۸٪ تا ۱۲٪ سرمایه اولیه (یک جریمه سبک و جذاب)
+        const inv1 = baseRent + Math.round(H * 0.35);
+        const target1 = Math.round(S * 0.095 * landWeight);
+        rent = Math.min(Math.round(S * 0.13), Math.max(Math.round(S * 0.06), Math.round((inv1 + target1) / 2)));
+      } else if (hCount === 2) {
+        // ۲ خانه: حدود ۱۸٪ تا ۲۴٪ سرمایه اولیه (جریمه متوسط و درآمد عالی مالک)
+        const inv2 = baseRent + Math.round(H * 0.85);
+        const target2 = Math.round(S * 0.20 * landWeight);
+        rent = Math.min(Math.round(S * 0.25), Math.max(Math.round(S * 0.15), Math.round((inv2 + target2) / 2)));
+      } else if (hCount >= 3) {
+        // ۳ خانه: حدود ۲۸٪ تا ۳۶٪ سرمایه اولیه (جریمه سنگین و سودآور برای مالک)
+        const inv3 = baseRent + Math.round(H * 1.45);
+        const target3 = Math.round(S * 0.32 * landWeight);
+        rent = Math.min(Math.round(S * 0.38), Math.max(Math.round(S * 0.25), Math.round((inv3 + target3) / 2)));
+      }
     } else if (ownsAllGroup) {
-      rent = baseRent * 2;
+      // انحصار کل مجموعه بدون ساخت خانه: دو برابر کرایه پایه
+      rent = Math.min(Math.round(S * 0.06), baseRent * 2);
+    } else {
+      // زمین تک بدون خانه: حداکثر ۳.۵٪ سرمایه اولیه
+      rent = Math.min(Math.round(S * 0.035), baseRent);
     }
 
-    return Math.round(rent / 1000) * 1000;
+    return roundRent(rent, S);
   }
 
   function calculateRentWithHouses(tile, houseCount) {
-    const baseRent = Math.max(5000, Math.round(tile.defaultPrice * 0.15));
-    const multipliers = [1, 2.5, 4.5, 7.0, 10.0, 15.0];
-    const mult = multipliers[Math.min(houseCount, 5)] || (1 + houseCount * 2);
-    const rent = Math.round(baseRent * mult);
-    return Math.round(rent / 1000) * 1000;
+    if (!tile) return 0;
+    const fakeTile = { ...tile, hasHotel: false, houses: houseCount };
+    return calculateRent(fakeTile, null);
+  }
+
+  function calculateRentWithHotel(tile) {
+    if (!tile) return 0;
+    const fakeTile = { ...tile, hasHotel: true, houses: 0 };
+    return calculateRent(fakeTile, null);
   }
 
   function handleRentPayment(player, owner, tile) {
@@ -3454,8 +3514,9 @@ window.GAME_DATA = {
                 <span class="text-slate-400 text-[11px]">هزینه احداث هتل:</span>
                 <div class="font-black text-amber-300 text-sm dir-ltr">${formatMoney(hotelCost)}</div>
               </div>
-              <div class="text-right text-[11px] text-slate-400">
-                <span>۳ خانه حذف ➔ ۱ هتل مستقر</span>
+              <div class="text-right text-[11px]">
+                <span class="text-slate-400 block">کرایه اقامت در هتل:</span>
+                <span class="font-black text-amber-300 text-sm dir-ltr">${formatMoney(calculateRentWithHotel(tile))}</span>
               </div>
             </div>
 
