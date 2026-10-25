@@ -107,11 +107,22 @@
   const btnNoMoneyCancel = document.getElementById('btnNoMoneyCancel');
 
   const modalLoanInput = document.getElementById('modalLoanInput');
+  const loanModalTitle = document.getElementById('loanModalTitle');
+  const loanModalDesc = document.getElementById('loanModalDesc');
+  const loanTakeSection = document.getElementById('loanTakeSection');
   const inputLoanAmount = document.getElementById('inputLoanAmount');
   const loanWarningMsg = document.getElementById('loanWarningMsg');
   const loanWarningText = document.getElementById('loanWarningText');
+  const quickLoanChipsContainer = document.getElementById('quickLoanChipsContainer');
   const btnConfirmLoan = document.getElementById('btnConfirmLoan');
   const btnCancelLoan = document.getElementById('btnCancelLoan');
+  const loanRepaySection = document.getElementById('loanRepaySection');
+  const loanRepayDebtAmount = document.getElementById('loanRepayDebtAmount');
+  const loanRepayCashAmount = document.getElementById('loanRepayCashAmount');
+  const btnRepayEntireLoan = document.getElementById('btnRepayEntireLoan');
+  const btnRepayEntireLoanText = document.getElementById('btnRepayEntireLoanText');
+  const loanRepayHint = document.getElementById('loanRepayHint');
+  const btnCloseRepayModal = document.getElementById('btnCloseRepayModal');
 
   const modalCardEvent = document.getElementById('modalCardEvent');
   const cardEventBadge = document.getElementById('cardEventBadge');
@@ -541,6 +552,19 @@
     activePlayerCash.textContent = formatMoney(player.cash);
     activePlayerDebt.textContent = formatMoney(player.debt);
 
+    // Adjust loan / debt repayment button in header based on active debt
+    if (btnManualLoan) {
+      if (player.debt > 0) {
+        btnManualLoan.innerHTML = '<span>💳</span><span>تسویه بدهی وام</span>';
+        btnManualLoan.className = 'py-1 px-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm bg-rose-950/80 hover:bg-rose-900 border border-rose-500/50 text-rose-300 active:scale-95 cursor-pointer';
+        btnManualLoan.title = `دارای وام فعال: ${formatMoney(player.debt)} (کلیک جهت تسویه)`;
+      } else {
+        btnManualLoan.innerHTML = '<span>💳</span><span>دریافت وام</span>';
+        btnManualLoan.className = 'py-1 px-2.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-sm bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 active:scale-95 cursor-pointer';
+        btnManualLoan.title = 'دریافت وام بانکی';
+      }
+    }
+
     // Jail card indicator
     if (player.jailCards > 0) {
       jailCardIndicator.classList.remove('hidden');
@@ -891,15 +915,22 @@
     player.cash += goReward;
     addGameLog(`🏁 ${player.name} از خط شروع (GO) عبور کرد و ${formatMoney(goReward)} پاداش گرفت.`);
 
-    // Loan repayment check (کسر خودکار ۵,۰۰۰ دلار قسط وام)
+    // Loan repayment check on passing GO (کسر منصفانه قسط متناسب با سرمایه اولیه)
     if (player.debt > 0) {
-      const repaymentAmount = Math.min(5000, player.debt);
-      player.cash -= repaymentAmount;
-      player.debt -= repaymentAmount;
-
-      window.gameAudio.playCashChime();
-      addGameLog(`💳 کسر خودکار قسط وام: ${formatMoney(repaymentAmount)} از حساب ${player.name} کسر شد. باقیمانده وام: ${formatMoney(player.debt)}`, true);
-      showToast(`عبور از خط گو: مبلغ ۵,۰۰۰ دلار قسط وام کسر شد! باقیمانده وام: ${formatMoney(player.debt)}`, '🏦');
+      const installment = Math.min(roundRent(Math.round(startingCash * 0.10), startingCash), player.debt);
+      const actualRepay = Math.min(installment, Math.max(0, player.cash));
+      if (actualRepay > 0) {
+        player.cash -= actualRepay;
+        player.debt -= actualRepay;
+        window.gameAudio.playCashChime();
+        if (player.debt === 0) {
+          addGameLog(`🎉 تسویه کامل بدهی وام: ${player.name} تمام بدهی وام خود را تسویه کرد و مجاز به دریافت وام جدید شد!`, true);
+          showToast(`عبور از خط GO: بدهی وام به طور کامل تسویه شد!`, '🎉');
+        } else {
+          addGameLog(`💳 کسر قسط وام با عبور از GO: مبلغ ${formatMoney(actualRepay)} کسر شد. باقیمانده بدهی: ${formatMoney(player.debt)}`);
+          showToast(`عبور از خط GO: مبلغ ${formatMoney(actualRepay)} از قسط وام کسر شد. باقیمانده بدهی: ${formatMoney(player.debt)}`, '🏦');
+        }
+      }
     }
   }
 
@@ -1095,18 +1126,70 @@
   });
 
   // ----------------------------------------------------
-  // 4. LOAN MODAL LOGIC
+  // 4. LOAN & DEBT REPAYMENT LOGIC (قانون تک‌وام: هیچ بازیکنی نمی‌تواند بیش از ۱ بار وام بگیرد مگر اینکه تمام بدهی قبلی را تسویه کند)
   // ----------------------------------------------------
+  function renderQuickLoanChips(maxLoan) {
+    if (!quickLoanChipsContainer) return;
+    quickLoanChipsContainer.innerHTML = '';
+    const ratios = [0.25, 0.50, 0.75, 1.0];
+    ratios.forEach(r => {
+      const val = roundRent(Math.round(maxLoan * r), startingCash);
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'quick-loan-chip px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 transition cursor-pointer active:scale-95';
+      chip.textContent = `${formatMoney(val)}${r === 1.0 ? ' (سقف)' : ''}`;
+      chip.addEventListener('click', () => {
+        inputLoanAmount.value = val;
+        loanWarningMsg.classList.add('hidden');
+      });
+      quickLoanChipsContainer.appendChild(chip);
+    });
+  }
+
   function openLoanModal() {
     loanWarningMsg.classList.add('hidden');
-    const defLoan = roundRent(Math.round(startingCash * 0.15), startingCash);
-    inputLoanAmount.value = defLoan;
-    const maxLoan = roundRent(Math.round(startingCash * 0.50), startingCash);
-    inputLoanAmount.max = maxLoan;
-    const pEl = modalLoanInput.querySelector('p');
-    if (pEl) {
-      pEl.textContent = `مبلغ مورد نظر وام را وارد کنید (حداکثر ۵۰٪ سرمایه اولیه: ${formatMoney(maxLoan)}).`;
+    const player = getActivePlayer();
+    if (!player) return;
+
+    if (player.debt > 0) {
+      // Repay Section (وام فعال دارد: نمی‌تواند وام جدید بگیرد!)
+      if (loanModalTitle) loanModalTitle.textContent = 'تسویه بدهی وام بانکی';
+      if (loanModalDesc) loanModalDesc.textContent = 'قانون بازی: تا تسویه کامل بدهی فعلی، امکان دریافت وام جدید وجود ندارد.';
+      if (loanTakeSection) loanTakeSection.classList.add('hidden');
+      if (loanRepaySection) loanRepaySection.classList.remove('hidden');
+
+      if (loanRepayDebtAmount) loanRepayDebtAmount.textContent = formatMoney(player.debt);
+      if (loanRepayCashAmount) loanRepayCashAmount.textContent = formatMoney(player.cash);
+
+      if (player.cash >= player.debt) {
+        btnRepayEntireLoan.disabled = false;
+        btnRepayEntireLoan.className = 'w-full py-3 px-4 rounded-xl font-black text-sm shadow-lg transition flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-700/20 active:scale-95 cursor-pointer';
+        btnRepayEntireLoanText.textContent = `پرداخت و تسویه کامل بدهی (${formatMoney(player.debt)}) ✅`;
+        loanRepayHint.innerHTML = 'با تسویه کامل بدهی، قفل دریافت وام جدید برای شما فوراً باز خواهد شد.';
+        loanRepayHint.className = 'text-[11px] text-emerald-400 text-center mt-2 leading-relaxed';
+      } else {
+        btnRepayEntireLoan.disabled = true;
+        btnRepayEntireLoan.className = 'w-full py-3 px-4 rounded-xl font-bold text-sm transition flex items-center justify-center gap-2 bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700/60 opacity-60';
+        btnRepayEntireLoanText.textContent = `موجودی ناکافی برای تسویه (کسری: ${formatMoney(player.debt - player.cash)})`;
+        loanRepayHint.innerHTML = `⚠️ موجودی شما برای پرداخت بدهی کافی نیست. می‌توانید با کلیک روی املاک خود در تخته بازی، آن‌ها را با ۱۰٪ تخفیف بفروشید تا پول نقد لازم را به دست آورید.`;
+        loanRepayHint.className = 'text-[11px] text-amber-300 text-center mt-2 leading-relaxed';
+      }
+    } else {
+      // Take Loan Section (بدهی صفر: می‌تواند ۱ وام دریافت کند)
+      if (loanModalTitle) loanModalTitle.textContent = 'دریافت تسهیلات و وام بانکی';
+      if (loanModalDesc) loanModalDesc.textContent = 'هر بازیکن فقط ۱ وام فعال می‌تواند داشته باشد و برای وام بعدی باید آن را تسویه کند.';
+      if (loanRepaySection) loanRepaySection.classList.add('hidden');
+      if (loanTakeSection) loanTakeSection.classList.remove('hidden');
+
+      const maxLoan = roundRent(Math.round(startingCash * 0.50), startingCash);
+      const defLoan = roundRent(Math.round(startingCash * 0.15), startingCash);
+      inputLoanAmount.value = defLoan;
+      inputLoanAmount.max = maxLoan;
+      inputLoanAmount.min = roundRent(Math.round(startingCash * 0.05), startingCash);
+
+      renderQuickLoanChips(maxLoan);
     }
+
     modalLoanInput.classList.remove('hidden');
   }
 
@@ -1114,21 +1197,51 @@
     modalLoanInput.classList.add('hidden');
   }
 
-  // Quick loan chip listeners
-  document.querySelectorAll('.quick-loan-chip').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      inputLoanAmount.value = e.currentTarget.dataset.val;
-      loanWarningMsg.classList.add('hidden');
+  // Repay entire loan button listener
+  if (btnRepayEntireLoan) {
+    btnRepayEntireLoan.addEventListener('click', () => {
+      const player = getActivePlayer();
+      if (!player || player.debt <= 0) return;
+
+      if (player.cash < player.debt) {
+        window.gameAudio.playBuzzer();
+        showToast('موجودی نقدی شما برای تسویه کامل بدهی کافی نیست!', '⚠️');
+        return;
+      }
+
+      const cleared = player.debt;
+      player.cash -= cleared;
+      player.debt = 0;
+
+      window.gameAudio.playCashChime();
+      showToast(`بدهی وام به مبلغ ${formatMoney(cleared)} به طور کامل تسویه شد! مجاز به دریافت وام جدید شدید.`, '🎉');
+      addGameLog(`💳 ${player.name} بدهی وام خود به مبلغ ${formatMoney(cleared)} را به طور کامل با بانک تسویه کرد.`, true);
+
+      updateActivePlayerDisplay();
+      // Switch back to take loan form immediately
+      openLoanModal();
     });
-  });
+  }
+
+  if (btnCloseRepayModal) {
+    btnCloseRepayModal.addEventListener('click', closeLoanModal);
+  }
 
   btnConfirmLoan.addEventListener('click', () => {
     const player = getActivePlayer();
     if (!player) return;
 
-    const requestedAmount = parseInt(inputLoanAmount.value, 10);
+    // Strict rule check: Player cannot take more than 1 loan at a time!
+    if (player.debt > 0) {
+      window.gameAudio.playBuzzer();
+      loanWarningText.textContent = 'شما یک وام تسویه‌نشده دارید! ابتدا باید تمام بدهی قبلی را تسویه کنید.';
+      loanWarningMsg.classList.remove('hidden');
+      return;
+    }
 
-    // Check maximum loan limit: 20,000 $
+    const requestedAmount = parseInt(inputLoanAmount.value, 10);
+    const maxAllowedLoan = Math.max(10, Math.round(startingCash * 0.50));
+
     if (isNaN(requestedAmount) || requestedAmount <= 0) {
       window.gameAudio.playBuzzer();
       loanWarningText.textContent = 'لطفاً یک مبلغ معتبر وارد کنید!';
@@ -1136,7 +1249,6 @@
       return;
     }
 
-    const maxAllowedLoan = Math.max(100, Math.round(startingCash * 0.50));
     if (requestedAmount > maxAllowedLoan) {
       window.gameAudio.playBuzzer();
       loanWarningText.textContent = `حداکثر سقف مجاز وام ${formatMoney(maxAllowedLoan)} است (۵۰٪ سرمایه اولیه)!`;
@@ -1144,15 +1256,15 @@
       return;
     }
 
-    // Success: Grant Loan!
+    // Success: Grant 1 Loan!
     player.cash += requestedAmount;
-    player.debt += requestedAmount;
+    player.debt = requestedAmount;
 
     window.gameAudio.playCashChime();
     closeLoanModal();
 
-    showToast(`مبلغ ${formatMoney(requestedAmount)} وام با موفقیت دریافت و به حسابتان واریز شد!`, '💳');
-    addGameLog(`🏦 ${player.name} مبلغ ${formatMoney(requestedAmount)} وام بانکی دریافت کرد. (بدهی کل: ${formatMoney(player.debt)})`, true);
+    showToast(`مبلغ ${formatMoney(requestedAmount)} وام با موفقیت دریافت شد. تا تسویه کامل، دریافت وام مجدد قفل است.`, '💳');
+    addGameLog(`🏦 ${player.name} مبلغ ${formatMoney(requestedAmount)} وام بانکی دریافت کرد. (بدهی فعال: ${formatMoney(player.debt)})`, true);
 
     updateActivePlayerDisplay();
 

@@ -477,59 +477,92 @@
 
 
   <!-- ۴. LOAN INPUT MODAL (مبلغ مورد نظر وام تا سقف ۲۰ هزار دلار، با بررسی سقف و بوق اخطار) -->
+  <!-- 4. LOAN INPUT & REPAYMENT MODAL (قانون تک‌وام: هیچ بازیکنی نمی‌تواند بیش از یک وام داشته باشد مگر با تسویه کامل) -->
   <div id="modalLoanInput" class="modal-overlay hidden">
-    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-amber-500/50 shadow-2xl bg-slate-900">
+    <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border border-amber-500/50 shadow-2xl bg-slate-900 animate-popIn">
       <div class="w-14 h-14 rounded-full bg-amber-500/20 text-amber-400 text-2xl flex items-center justify-center mx-auto mb-3 border border-amber-500/40">
         🏦
       </div>
-      <h3 class="text-xl font-black text-amber-300 mb-1">
+      <h3 id="loanModalTitle" class="text-xl font-black text-amber-300 mb-1">
         دریافت تسهیلات و وام بانکی
       </h3>
-      <p class="text-slate-400 text-xs mb-4">
-        مبلغ مورد نظر وام را وارد کنید (حداکثر ۲۰,۰۰۰ دلار).
+      <p id="loanModalDesc" class="text-slate-400 text-xs mb-4">
+        هر بازیکن در هر زمان فقط ۱ وام فعال می‌تواند داشته باشد.
       </p>
 
-      <!-- Input box -->
-      <div class="mb-4">
-        <div class="relative">
-          <input type="number" id="inputLoanAmount" value="10000" min="1000" max="20000" step="1000"
-            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-amber-400 font-bold text-xl text-left dir-ltr pl-8 focus:outline-none focus:border-amber-500">
-          <span class="absolute left-3 top-3.5 text-slate-500 font-bold">$</span>
+      <!-- Section A: Take New Loan (نمایش فقط در صورت بدهی صفر) -->
+      <div id="loanTakeSection">
+        <div class="mb-4">
+          <div class="relative">
+            <input type="number" id="inputLoanAmount" value="10000" min="10" step="100"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-amber-400 font-bold text-xl text-left dir-ltr pl-8 focus:outline-none focus:border-amber-500">
+            <span class="absolute left-3 top-3.5 text-slate-500 font-bold">$</span>
+          </div>
+          <!-- Error warning message -->
+          <div id="loanWarningMsg" class="hidden text-xs text-red-400 font-bold mt-2 flex items-center justify-center gap-1">
+            <span>⚠️</span>
+            <span id="loanWarningText">سقف وام رعایت نشده است!</span>
+          </div>
         </div>
-        <!-- Error warning message -->
-        <div id="loanWarningMsg" class="hidden text-xs text-red-400 font-bold mt-2 flex items-center justify-center gap-1">
-          <span>⚠️</span>
-          <span id="loanWarningText">حداکثر وام ۲۰ هزار دلاره!</span>
+
+        <!-- Quick loan chips container -->
+        <div id="quickLoanChipsContainer" class="flex items-center justify-center gap-1.5 mb-4 flex-wrap">
+        </div>
+
+        <!-- Single loan rule note -->
+        <div class="text-[11px] text-slate-400 bg-slate-950/70 p-2.5 rounded-lg border border-slate-800 mb-5 leading-normal text-right">
+          📌 <strong>قانون تک‌وام:</strong> تا قبل از تسویه کامل این وام، امکان دریافت هیچ وام دیگری نخواهید داشت.
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button id="btnConfirmLoan" type="button"
+            class="py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-sm shadow-lg transition active:scale-95 cursor-pointer">
+            دریافت وام ✅
+          </button>
+          <button id="btnCancelLoan" type="button"
+            class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition cursor-pointer">
+            انصراف
+          </button>
         </div>
       </div>
 
-      <!-- Quick loan buttons -->
-      <div class="flex items-center justify-center gap-2 mb-4">
-        <button type="button" class="quick-loan-chip px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300" data-val="5000">$5,000</button>
-        <button type="button" class="quick-loan-chip px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300" data-val="10000">$10,000</button>
-        <button type="button" class="quick-loan-chip px-3 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300" data-val="20000">$20,000 (سقف)</button>
+      <!-- Section B: Repay Existing Loan (نمایش در صورت داشتن وام فعال) -->
+      <div id="loanRepaySection" class="hidden text-right space-y-4">
+        <div class="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 leading-relaxed text-center font-bold">
+          ⚠️ شما در حال حاضر یک وام تسویه‌نشده دارید. طبق قانون، برای گرفتن وام دوباره باید تمام بدهی فعلی را تسویه کنید!
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800 text-center text-xs">
+          <div>
+            <span class="text-slate-400 block mb-1">بدهی فعال وام:</span>
+            <span id="loanRepayDebtAmount" class="font-black text-rose-400 text-base dir-ltr">$0</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block mb-1">موجودی نقدی:</span>
+            <span id="loanRepayCashAmount" class="font-black text-emerald-400 text-base dir-ltr">$0</span>
+          </div>
+        </div>
+
+        <div class="pt-1">
+          <button id="btnRepayEntireLoan" type="button"
+            class="w-full py-3 px-4 rounded-xl font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
+            <span>💳</span>
+            <span id="btnRepayEntireLoanText">پرداخت و تسویه کامل بدهی</span>
+          </button>
+          <div id="loanRepayHint" class="text-[11px] text-slate-400 text-center mt-2 leading-relaxed">
+            با تسویه کامل بدهی، قفل دریافت وام جدید برای شما باز می‌شود.
+          </div>
+        </div>
+
+        <button id="btnCloseRepayModal" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition cursor-pointer">
+          بستن
+        </button>
       </div>
 
-      <!-- Terms Reminder -->
-      <div class="text-[11px] text-slate-400 bg-slate-950/60 p-2.5 rounded-lg border border-slate-800 mb-5 leading-normal">
-        📌 <strong>قوانین بازپرداخت:</strong> با هر بار رد شدن مهره شما از خط گو (GO)، به صورت خودکار ۵,۰۰۰ دلار از حسابتان برای تسویه وام کسر خواهد شد.
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
-        <button id="btnConfirmLoan" type="button"
-          class="py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black text-sm shadow-lg transition active:scale-95">
-          دریافت وام ✅
-        </button>
-        <button id="btnCancelLoan" type="button"
-          class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition">
-          انصراف
-        </button>
-      </div>
     </div>
   </div>
 
-
-  <!-- ۵. CHANCE & LUCK CARD MODAL -->
   <div id="modalCardEvent" class="modal-overlay hidden">
     <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border shadow-2xl bg-slate-900" id="cardEventBorder">
       <div id="cardEventBadge" class="w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center text-3xl">
