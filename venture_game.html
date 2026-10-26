@@ -2713,7 +2713,8 @@ window.GAME_DATA = {
           btnTileActionBuy.classList.add('hidden');
           btnTileActionBuy.classList.remove('flex');
         } else {
-          currentTileOwnerBadge.innerHTML = `<span style="color: ${owner.color}; font-weight: bold;">مالک: ${owner.name}${tile.isMortgaged ? ' (🔒 در رهن)' : ''}</span>`;
+          const cpText = owner.position === 20 ? ' (🏁 در چک‌پوینت - معاف از کرایه)' : '';
+          currentTileOwnerBadge.innerHTML = `<span style="color: ${owner.color}; font-weight: bold;">مالک: ${owner.name}${tile.isMortgaged ? ' (🔒 در رهن)' : ''}${cpText}</span>`;
           btnTileActionSell.classList.add('hidden');
           btnTileActionSell.classList.remove('flex');
           btnTileActionBuy.classList.add('hidden');
@@ -3139,10 +3140,14 @@ window.GAME_DATA = {
       } else if (owner.id === player.id) {
         showToast(`شما در ملک خودتان (${tile.name}) هستید. می‌توانید قبل از پایان نوبت آن را رهن کنید یا بفروشید.`, '🏠');
       } else {
-        // Owned by another player: Check Mortgage or Pay Rent!
+        // Owned by another player: Check Mortgage or Checkpoint or Pay Rent!
         if (tile.isMortgaged) {
           showToast(`ملک ${tile.name} متعلق به ${owner.name} است، اما در رهن بانک می‌باشد؛ بنابراین هیچ کرایه‌ای دریافت نمی‌شود.`, '🔒');
           addGameLog(`🔒 ملک ${tile.name} در رهن بانک است؛ ${player.name} کرایه‌ای به ${owner.name} پرداخت نکرد.`);
+        } else if (owner.position === 20) {
+          window.gameAudio.playCashChime();
+          showToast(`مالک این ملک (${owner.name}) در ایستگاه چک‌پوینت است؛ کرایه پرداخت نمی‌شود! 🏁`, '🏁');
+          addGameLog(`🏁 قانون چک‌پوینت: چون مالک (${owner.name}) روی خانه چک‌پوینت حضور دارد، ${player.name} از پرداخت هرگونه کرایه (زمین، خانه یا هتل) برای ملک "${tile.name}" معاف است!`, true);
         } else {
           handleRentPayment(player, owner, tile);
         }
@@ -3162,7 +3167,9 @@ window.GAME_DATA = {
     }
     // 5. Checkpoint / Just Visiting
     else if (tile.type === 'checkpoint') {
-      showToast('ایستگاه چک‌پوینت: استراحت کوتاه!', '🏁');
+      window.gameAudio.playCashChime();
+      showToast(`🏁 به ایستگاه چک‌پوینت رسیدید! تا زمانی که اینجایید، رقیبان از پرداخت کرایه (زمین، خانه و هتل) به شما معاف هستند.`, '🏁');
+      addGameLog(`🏁 ${player.name} وارد ایستگاه چک‌پوینت شد. تا زمان خروج از این خانه، هیچ بازیکنی برای اقامت در املاک او کرایه پرداخت نمی‌کند.`, true);
     } else if (tile.type === 'jail') {
       showToast('منطقه زندان: شما در حال ملاقات هستید.', '👀');
     }
@@ -3513,6 +3520,9 @@ window.GAME_DATA = {
     if (!tile || tile.type !== 'property') return 0;
     if (tile.isMortgaged) return 0;
 
+    const owner = players.find(p => p.properties.includes(tile.id));
+    if (owner && owner.position === 20) return 0; // Owner is on Checkpoint: no rent!
+
     const S = Math.max(100, startingCash || 1000000);
     const L = Math.max(10, tile.defaultPrice || Math.round(S * 0.25));
     const H = Math.max(10, tile.housePrice || Math.round(L * 0.5));
@@ -3520,8 +3530,6 @@ window.GAME_DATA = {
 
     // کرایه پایه زمین بدون خانه (حدود ۷.۵٪ تا ۹٪ ارزش خرید زمین)
     const baseRent = Math.max(1, Math.round(L * 0.08));
-
-    const owner = players.find(p => p.properties.includes(tile.id));
     let ownsAllGroup = false;
     if (owner && tile.groupId && window.GAME_DATA.PROPERTY_GROUPS && window.GAME_DATA.PROPERTY_GROUPS[tile.groupId]) {
       const grp = window.GAME_DATA.PROPERTY_GROUPS[tile.groupId];
