@@ -44,6 +44,65 @@
   const currentTileOwnerBadge = document.getElementById('currentTileOwnerBadge');
   const btnTileActionBuy = document.getElementById('btnTileActionBuy');
   const btnTileActionSell = document.getElementById('btnTileActionSell');
+  // Mortgage & Property Management DOM Elements
+  const modalPropertyManage = document.getElementById('modalPropertyManage');
+  const propManageColorBadge = document.getElementById('propManageColorBadge');
+  const propManageTitle = document.getElementById('propManageTitle');
+  const propManageStatusBadge = document.getElementById('propManageStatusBadge');
+  const propManageOriginalPrice = document.getElementById('propManageOriginalPrice');
+  const propManageBuildingsStatus = document.getElementById('propManageBuildingsStatus');
+  const propManageRentStatus = document.getElementById('propManageRentStatus');
+  const sectionMortgageAction = document.getElementById('sectionMortgageAction');
+  const propMortgagePayout = document.getElementById('propMortgagePayout');
+  const propMortgageAmountText = document.getElementById('propMortgageAmountText');
+  const btnExecuteMortgage = document.getElementById('btnExecuteMortgage');
+  const sectionUnmortgageAction = document.getElementById('sectionUnmortgageAction');
+  const propUnmortgageCostText = document.getElementById('propUnmortgageCostText');
+  const propUnmortgageCashWarning = document.getElementById('propUnmortgageCashWarning');
+  const btnExecuteUnmortgage = document.getElementById('btnExecuteUnmortgage');
+  const sectionSellAction = document.getElementById('sectionSellAction');
+  const propSellPayoutText = document.getElementById('propSellPayoutText');
+  const propSellMortgageNotice = document.getElementById('propSellMortgageNotice');
+  const btnExecuteSell = document.getElementById('btnExecuteSell');
+  const btnClosePropManage = document.getElementById('btnClosePropManage');
+  const btnTileActionMortgage = document.getElementById('btnTileActionMortgage');
+  const btnTileActionMortgageIcon = document.getElementById('btnTileActionMortgageIcon');
+  const btnTileActionMortgageText = document.getElementById('btnTileActionMortgageText');
+
+  // Online Multiplayer DOM Elements
+  const btnModeOffline = document.getElementById('btnModeOffline');
+  const btnModeOnline = document.getElementById('btnModeOnline');
+  const panelOnlineSetup = document.getElementById('panelOnlineSetup');
+  const tabHost = document.getElementById('tabHost');
+  const tabJoin = document.getElementById('tabJoin');
+  const viewHostLobby = document.getElementById('viewHostLobby');
+  const viewJoinLobby = document.getElementById('viewJoinLobby');
+  const hostRoomCodeDisplay = document.getElementById('hostRoomCodeDisplay');
+  const btnCopyRoomCode = document.getElementById('btnCopyRoomCode');
+  const hostQrCode = document.getElementById('hostQrCode');
+  const btnCopyJoinLink = document.getElementById('btnCopyJoinLink');
+  const hostConnectedCount = document.getElementById('hostConnectedCount');
+  const hostConnectedPeersList = document.getElementById('hostConnectedPeersList');
+  const inputJoinRoomCode = document.getElementById('inputJoinRoomCode');
+  const btnConnectToHost = document.getElementById('btnConnectToHost');
+  const joinStatusBox = document.getElementById('joinStatusBox');
+  const joinStatusText = document.getElementById('joinStatusText');
+  const joinPlayerSelectSection = document.getElementById('joinPlayerSelectSection');
+  const selectJoinPlayer = document.getElementById('selectJoinPlayer');
+  const btnConfirmJoinPlayer = document.getElementById('btnConfirmJoinPlayer');
+
+  // In-Game Turn and Network Status Banners
+  const turnStatusBanner = document.getElementById('turnStatusBanner');
+  const turnStatusBannerIcon = document.getElementById('turnStatusBannerIcon');
+  const turnStatusBannerText = document.getElementById('turnStatusBannerText');
+  const gameNetworkStatusBar = document.getElementById('gameNetworkStatusBar');
+  const gameNetworkStatusDot = document.getElementById('gameNetworkStatusDot');
+  const gameNetworkStatusText = document.getElementById('gameNetworkStatusText');
+  const gameMyPlayerBadge = document.getElementById('gameMyPlayerBadge');
+  const gameMyPlayerName = document.getElementById('gameMyPlayerName');
+
+  let activeManageTile = null;
+
   const diceArea = document.getElementById('diceArea');
   const die1Face = document.getElementById('die1Face');
   const die2Face = document.getElementById('die2Face');
@@ -585,17 +644,39 @@
 
       if (owner) {
         if (owner.id === player.id) {
-          currentTileOwnerBadge.innerHTML = `<span class="text-emerald-400 font-bold">ملک شماست</span>`;
+          if (tile.isMortgaged) {
+            currentTileOwnerBadge.innerHTML = `<span class="text-amber-400 font-bold">ملک شماست (🔒 در رهن بانک)</span>`;
+            if (btnTileActionMortgage) {
+              btnTileActionMortgage.classList.remove('hidden');
+              btnTileActionMortgage.classList.add('flex');
+              btnTileActionMortgageIcon.textContent = '🔓';
+              btnTileActionMortgageText.textContent = 'فک رهن (+۱۰٪)';
+              btnTileActionMortgage.className = 'px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5';
+            }
+          } else {
+            currentTileOwnerBadge.innerHTML = `<span class="text-emerald-400 font-bold">ملک شماست</span>`;
+            if (btnTileActionMortgage) {
+              btnTileActionMortgage.classList.remove('hidden');
+              btnTileActionMortgage.classList.add('flex');
+              btnTileActionMortgageIcon.textContent = '🔒';
+              btnTileActionMortgageText.textContent = 'رهن ملک (۶۰٪)';
+              btnTileActionMortgage.className = 'px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition flex items-center gap-1.5';
+            }
+          }
           btnTileActionSell.classList.remove('hidden');
           btnTileActionSell.classList.add('flex');
           btnTileActionBuy.classList.add('hidden');
           btnTileActionBuy.classList.remove('flex');
         } else {
-          currentTileOwnerBadge.innerHTML = `<span style="color: ${owner.color}; font-weight: bold;">مالک: ${owner.name}</span>`;
+          currentTileOwnerBadge.innerHTML = `<span style="color: ${owner.color}; font-weight: bold;">مالک: ${owner.name}${tile.isMortgaged ? ' (🔒 در رهن)' : ''}</span>`;
           btnTileActionSell.classList.add('hidden');
           btnTileActionSell.classList.remove('flex');
           btnTileActionBuy.classList.add('hidden');
           btnTileActionBuy.classList.remove('flex');
+          if (btnTileActionMortgage) {
+            btnTileActionMortgage.classList.add('hidden');
+            btnTileActionMortgage.classList.remove('flex');
+          }
         }
       } else {
         // Unowned property: Player can buy it anytime before ending turn!
@@ -604,6 +685,10 @@
         btnTileActionBuy.classList.add('flex');
         btnTileActionSell.classList.add('hidden');
         btnTileActionSell.classList.remove('flex');
+        if (btnTileActionMortgage) {
+          btnTileActionMortgage.classList.add('hidden');
+          btnTileActionMortgage.classList.remove('flex');
+        }
       }
     } else {
       currentTileOwnerBadge.textContent = `کاشی ویژه`;
@@ -611,6 +696,10 @@
       btnTileActionBuy.classList.remove('flex');
       btnTileActionSell.classList.add('hidden');
       btnTileActionSell.classList.remove('flex');
+      if (btnTileActionMortgage) {
+        btnTileActionMortgage.classList.add('hidden');
+        btnTileActionMortgage.classList.remove('flex');
+      }
     }
 
     // Highlight on board
@@ -686,6 +775,7 @@
   // Render ownership flags / badges on board tiles
   function renderBoardOwnerMarkers() {
     boardOverlay.querySelectorAll('.tile-owner-marker').forEach(el => el.remove());
+    boardOverlay.querySelectorAll('.tile-mortgage-marker').forEach(el => el.remove());
 
     gameTiles.forEach(tile => {
       if (tile.type === 'property') {
@@ -698,6 +788,16 @@
           marker.style.top = `calc(${tile.y}% + 14px)`;
           marker.title = `ملک متعلق به ${owner.name}`;
           boardOverlay.appendChild(marker);
+
+          if (tile.isMortgaged) {
+            const mBadge = document.createElement('div');
+            mBadge.className = 'tile-mortgage-marker';
+            mBadge.style.left = `${tile.x}%`;
+            mBadge.style.top = `calc(${tile.y}% + 14px)`;
+            mBadge.innerHTML = `<span>🔒</span><span>رهن</span>`;
+            mBadge.title = `این ملک در رهن بانک است (بدون کرایه)`;
+            boardOverlay.appendChild(mBadge);
+          }
         }
       }
     });
@@ -756,8 +856,8 @@
           // Unowned: open purchase modal so player can buy (even after getting loan)
           openLandPurchaseModal(currentTile);
         } else if (owner.id === player.id) {
-          // Owned by active player: open sell modal with 10% discount!
-          openSellPropertyModal(currentTile);
+          // Owned by active player: open property management modal (mortgage/unmortgage/sell)
+          openPropertyManageModal(currentTile);
         } else {
           showToast(`این ملک متعلق به ${owner.name} است.`, '🏠');
         }
@@ -770,8 +870,8 @@
       if (clickedTile.type === 'property') {
         const owner = players.find(p => p.properties.includes(clickedTile.id));
         if (owner && owner.id === player.id) {
-          // Active player can also sell any of their owned properties during their turn!
-          openSellPropertyModal(clickedTile);
+          // Active player can mortgage, unmortgage or sell any owned property during their turn!
+          openPropertyManageModal(clickedTile);
         } else if (owner) {
           showToast(`ملک ${clickedTile.name} متعلق به ${owner.name} است (ارزش: ${formatMoney(clickedTile.defaultPrice)})`, 'ℹ️');
         } else {
@@ -879,6 +979,15 @@
       btnRollDice.disabled = true;
       btnRollDice.classList.add('opacity-50');
       btnEndTurn.disabled = false;
+
+      if (networkMode === 'host') {
+        broadcastGameState({
+          type: 'EVENT_DICE_ROLLED',
+          val1,
+          val2,
+          playerId: player.id
+        });
+      }
     }, 850);
   }
 
@@ -948,10 +1057,15 @@
         // Unowned: Show the White Card Land Purchase Modal!
         openLandPurchaseModal(tile);
       } else if (owner.id === player.id) {
-        showToast(`شما در ملک خودتان (${tile.name}) هستید. می‌توانید قبل از پایان نوبت آن را بفروشید.`, '🏠');
+        showToast(`شما در ملک خودتان (${tile.name}) هستید. می‌توانید قبل از پایان نوبت آن را رهن کنید یا بفروشید.`, '🏠');
       } else {
-        // Owned by another player: Pay Rent!
-        handleRentPayment(player, owner, tile);
+        // Owned by another player: Check Mortgage or Pay Rent!
+        if (tile.isMortgaged) {
+          showToast(`ملک ${tile.name} متعلق به ${owner.name} است، اما در رهن بانک می‌باشد؛ بنابراین هیچ کرایه‌ای دریافت نمی‌شود.`, '🔒');
+          addGameLog(`🔒 ملک ${tile.name} در رهن بانک است؛ ${player.name} کرایه‌ای به ${owner.name} پرداخت نکرد.`);
+        } else {
+          handleRentPayment(player, owner, tile);
+        }
       }
     }
     // 2. Chance Tile
@@ -1311,6 +1425,7 @@
 
   function calculateRent(tile, player) {
     if (!tile || tile.type !== 'property') return 0;
+    if (tile.isMortgaged) return 0;
 
     const S = Math.max(100, startingCash || 1000000);
     const L = Math.max(10, tile.defaultPrice || Math.round(S * 0.25));
@@ -1509,7 +1624,10 @@
         const t = gameTiles.find(x => x.id === id);
         if (!t) return '';
         const houseLabel = t.hasHotel ? ' [🏨 هتل]' : ((t.houses && t.houses > 0) ? ` [🏠×${t.houses}]` : '');
-        return `<span class="px-2 py-0.5 rounded text-[11px] font-bold text-white shadow-sm" style="background-color: ${t.color};">${t.faName}${houseLabel} (${formatMoney(t.defaultPrice)})</span>`;
+        const mortLabel = t.isMortgaged ? ' [🔒 مرهونه]' : '';
+        const canClick = (p.id === player.id);
+        const clickable = canClick ? 'cursor-pointer hover:scale-105 active:scale-95 transition shadow-md' : '';
+        return `<span data-prop-id="${t.id}" class="prop-banker-badge ${clickable} px-2 py-0.5 rounded text-[11px] font-bold text-white shadow-sm inline-flex items-center gap-1" style="background-color: ${t.color};" title="${canClick ? 'برای رهن، فک رهن یا فروش کلیک کنید' : ''}">${t.faName}${houseLabel}${mortLabel} (${formatMoney(t.defaultPrice)})</span>`;
       }).join(' ');
 
       const totalPropValue = p.properties.reduce((sum, id) => {
@@ -1561,6 +1679,17 @@
         </div>
       `;
 
+      card.querySelectorAll('.prop-banker-badge').forEach(badge => {
+        badge.addEventListener('click', () => {
+          const propId = parseInt(badge.dataset.propId, 10);
+          const t = gameTiles.find(x => x.id === propId);
+          if (t && p.id === player.id) {
+            modalBanker.classList.add('hidden');
+            openPropertyManageModal(t);
+          }
+        });
+      });
+
       bankerPlayersContainer.appendChild(card);
     });
 
@@ -1577,6 +1706,17 @@
   btnEndTurn.addEventListener('click', () => {
     if (!diceRolled) return;
 
+    if (!isMyTurnToAct()) {
+      showToast('فقط در نوبت خود می‌توانید پایان نوبت را بزنید.', '⏳');
+      return;
+    }
+
+    if (networkMode === 'client') {
+      sendClientAction('END_TURN');
+      diceRolled = false;
+      return;
+    }
+
     // Advance to next player
     currentTurnIndex = (currentTurnIndex + 1) % turnOrder.length;
     diceRolled = false;
@@ -1585,6 +1725,10 @@
     updateActivePlayerDisplay();
     addGameLog(`⏭️ نوبت به ${nextPlayer.name} رسید.`);
     showToast(`نوبت ${nextPlayer.name}!`, '🎲');
+
+    if (networkMode === 'host') {
+      broadcastGameState();
+    }
   });
 
   // Roll dice listeners
@@ -2231,10 +2375,795 @@
     btnSetupDownload.addEventListener('click', triggerHtmlDownload);
   }
 
+
+  // ----------------------------------------------------
+  // PROPERTY MANAGEMENT: MORTGAGE, UNMORTGAGE & SELL
+  // ----------------------------------------------------
+  function openPropertyManageModal(tile) {
+    if (!tile || tile.type !== 'property') return;
+    activeManageTile = tile;
+    const player = getActivePlayer();
+    if (!player) return;
+
+    const originalPrice = tile.defaultPrice;
+    const mortgagePayout = Math.round(originalPrice * 0.60); // 60%
+    const unmortgageCost = mortgagePayout + Math.round(mortgagePayout * 0.10); // 60% + 10% bank fee
+    const sellDeduction = Math.round(originalPrice * 0.10);
+    const sellPayout = originalPrice - sellDeduction;
+
+    // Header & Details
+    propManageTitle.textContent = `${tile.faName} (${tile.name})`;
+    propManageColorBadge.style.backgroundColor = tile.color || '#3b82f6';
+    propManageOriginalPrice.textContent = formatMoney(originalPrice);
+
+    if (tile.hasHotel) {
+      propManageBuildingsStatus.textContent = 'دارای ۱ هتل مجلل 🏨';
+    } else if (tile.houses > 0) {
+      propManageBuildingsStatus.textContent = `${tile.houses} خانه ساخته‌شده 🏠`;
+    } else {
+      propManageBuildingsStatus.textContent = 'بدون خانه و هتل';
+    }
+    propManageRentStatus.textContent = tile.isMortgaged ? 'کرایه دریافت نمی‌شود ($0)' : formatMoney(calculateRent(tile, player));
+
+    if (tile.isMortgaged) {
+      // Mortgaged State
+      propManageStatusBadge.textContent = '🔒 در رهن بانک';
+      propManageStatusBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';
+
+      sectionMortgageAction.classList.add('hidden');
+      sectionUnmortgageAction.classList.remove('hidden');
+      propUnmortgageCostText.textContent = formatMoney(unmortgageCost);
+
+      if (player.cash < unmortgageCost) {
+        propUnmortgageCashWarning.classList.remove('hidden');
+        btnExecuteUnmortgage.disabled = true;
+        btnExecuteUnmortgage.classList.add('opacity-50', 'cursor-not-allowed');
+      } else {
+        propUnmortgageCashWarning.classList.add('hidden');
+        btnExecuteUnmortgage.disabled = false;
+        btnExecuteUnmortgage.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+
+      const mortgagedLoan = tile.mortgagedAmount || mortgagePayout;
+      const netSellPayout = Math.max(0, sellPayout - mortgagedLoan);
+      propSellPayoutText.textContent = formatMoney(netSellPayout);
+      propSellMortgageNotice.classList.remove('hidden');
+    } else {
+      // Active State
+      propManageStatusBadge.textContent = '🟢 فعال و آماده دریافت کرایه';
+      propManageStatusBadge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+
+      sectionMortgageAction.classList.remove('hidden');
+      sectionUnmortgageAction.classList.add('hidden');
+      propMortgageAmountText.textContent = formatMoney(mortgagePayout);
+
+      if (tile.hasHotel || (tile.houses && tile.houses > 0)) {
+        btnExecuteMortgage.disabled = true;
+        btnExecuteMortgage.classList.add('opacity-50', 'cursor-not-allowed');
+        btnExecuteMortgage.title = 'ابتدا باید خانه‌ها یا هتل ساخته شده را بفروشید.';
+      } else {
+        btnExecuteMortgage.disabled = false;
+        btnExecuteMortgage.classList.remove('opacity-50', 'cursor-not-allowed');
+        btnExecuteMortgage.title = '';
+      }
+
+      propSellPayoutText.textContent = formatMoney(sellPayout);
+      propSellMortgageNotice.classList.add('hidden');
+    }
+
+    modalPropertyManage.classList.remove('hidden');
+  }
+
+  function closePropertyManageModal() {
+    modalPropertyManage.classList.add('hidden');
+    activeManageTile = null;
+  }
+
+  function executeMortgage(tile) {
+    const player = getActivePlayer();
+    if (!player || !tile) return;
+
+    if (tile.hasHotel || (tile.houses && tile.houses > 0)) {
+      showToast('برای رهن ملک، ابتدا باید خانه‌ها یا هتل ساخته‌شده روی آن را بفروشید.', '⚠️');
+      return;
+    }
+
+    const originalPrice = tile.defaultPrice;
+    const mortgagePayout = Math.round(originalPrice * 0.60);
+
+    tile.isMortgaged = true;
+    tile.mortgagedAmount = mortgagePayout;
+    player.cash += mortgagePayout;
+
+    window.gameAudio.playCashChime();
+    addGameLog(`🔒 ${player.name} ملک "${tile.name}" را با دریافت ${formatMoney(mortgagePayout)} (۶۰٪ قیمت) به بانک رهن داد.`, true);
+    showToast(`ملک ${tile.name} رهن داده شد و مبلغ ${formatMoney(mortgagePayout)} به حسابتان افزوده شد.`, '🔒');
+
+    closePropertyManageModal();
+    renderBoardOwnerMarkers();
+    updateActivePlayerDisplay();
+
+    if (networkMode === 'host') broadcastGameState();
+    else if (networkMode === 'client') sendClientAction('MORTGAGE', { tileId: tile.id });
+  }
+
+  function executeUnmortgage(tile) {
+    const player = getActivePlayer();
+    if (!player || !tile) return;
+
+    const mortgagePayout = tile.mortgagedAmount || Math.round(tile.defaultPrice * 0.60);
+    const unmortgageCost = mortgagePayout + Math.round(mortgagePayout * 0.10);
+
+    if (player.cash < unmortgageCost) {
+      window.gameAudio.playBuzzer();
+      showToast('موجودی کافی برای فک رهن این ملک را ندارید!', '⚠️');
+      return;
+    }
+
+    player.cash -= unmortgageCost;
+    tile.isMortgaged = false;
+    delete tile.mortgagedAmount;
+
+    window.gameAudio.playCashChime();
+    addGameLog(`🔓 ${player.name} با پرداخت ${formatMoney(unmortgageCost)} (شامل ۱۰٪ کارمزد بانک) ملک "${tile.name}" را از رهن خارج کرد.`, true);
+    showToast(`ملک ${tile.name} با موفقیت فک رهن شد و فعال گردید!`, '✅');
+
+    closePropertyManageModal();
+    renderBoardOwnerMarkers();
+    updateActivePlayerDisplay();
+
+    if (networkMode === 'host') broadcastGameState();
+    else if (networkMode === 'client') sendClientAction('UNMORTGAGE', { tileId: tile.id });
+  }
+
+  function executeSell(tile) {
+    const player = getActivePlayer();
+    if (!player || !tile) return;
+
+    const originalPrice = tile.defaultPrice;
+    const deduction = Math.round(originalPrice * 0.10);
+    let payout = originalPrice - deduction;
+
+    if (tile.hasHotel) {
+      const hotelRefund = Math.round((tile.hotelPrice || 250000) * 0.5);
+      player.cash += hotelRefund;
+      tile.hasHotel = false;
+      tile.houses = 0;
+    } else if (tile.houses > 0) {
+      const houseRefund = Math.round((tile.houses * (tile.housePrice || 50000)) * 0.5);
+      player.cash += houseRefund;
+      tile.houses = 0;
+    }
+
+    if (tile.isMortgaged) {
+      const mortgagedLoan = tile.mortgagedAmount || Math.round(originalPrice * 0.60);
+      payout = Math.max(0, payout - mortgagedLoan);
+      tile.isMortgaged = false;
+      delete tile.mortgagedAmount;
+    }
+
+    player.properties = player.properties.filter(id => id !== tile.id);
+    player.cash += payout;
+
+    window.gameAudio.playCashChime();
+    addGameLog(`🏷️ ${player.name} ملک "${tile.name}" را با ۱۰٪ کسر فروخت و ${formatMoney(payout)} دریافت کرد.`, true);
+    showToast(`ملک ${tile.name} به بانک واگذار شد و ${formatMoney(payout)} به حسابتان برگشت.`, '💰');
+
+    closePropertyManageModal();
+    renderBoardOwnerMarkers();
+    updateActivePlayerDisplay();
+
+    if (networkMode === 'host') broadcastGameState();
+    else if (networkMode === 'client') sendClientAction('SELL', { tileId: tile.id });
+  }
+
+  if (btnExecuteMortgage) {
+    btnExecuteMortgage.addEventListener('click', () => {
+      if (activeManageTile) executeMortgage(activeManageTile);
+    });
+  }
+  if (btnExecuteUnmortgage) {
+    btnExecuteUnmortgage.addEventListener('click', () => {
+      if (activeManageTile) executeUnmortgage(activeManageTile);
+    });
+  }
+  if (btnExecuteSell) {
+    btnExecuteSell.addEventListener('click', () => {
+      if (activeManageTile) executeSell(activeManageTile);
+    });
+  }
+  if (btnClosePropManage) {
+    btnClosePropManage.addEventListener('click', closePropertyManageModal);
+  }
+  if (btnTileActionMortgage) {
+    btnTileActionMortgage.addEventListener('click', () => {
+      const player = getActivePlayer();
+      if (player) openPropertyManageModal(gameTiles[player.position]);
+    });
+  }
+
+  // ----------------------------------------------------
+  // ONLINE MULTIPLAYER (WEBRTC PEERJS) SYSTEM
+  // ----------------------------------------------------
+  let networkMode = 'offline'; // 'offline' | 'host' | 'client'
+  let peerInstance = null;
+  let roomCode = '';
+  let myPlayerId = null;
+  let clientConnections = [];
+  let hostConnection = null;
+
+  function generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = 'VENT-';
+    for (let i = 0; i < 4; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  function isMyTurnToAct() {
+    if (networkMode === 'offline') return true;
+    const activePlayer = getActivePlayer();
+    if (!activePlayer) return false;
+
+    if (networkMode === 'host') {
+      return (myPlayerId === activePlayer.id);
+    } else if (networkMode === 'client') {
+      return (myPlayerId === activePlayer.id);
+    }
+    return false;
+  }
+
+  function updateTurnControlsUI() {
+    const activePlayer = getActivePlayer();
+    if (!activePlayer) return;
+
+    if (networkMode === 'offline') {
+      if (gameNetworkStatusText) gameNetworkStatusText.textContent = '📱 حالت بازی آفلاین (تک‌گوشی)';
+      if (gameMyPlayerBadge) gameMyPlayerBadge.classList.add('hidden');
+      if (turnStatusBanner) {
+        turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-active';
+        if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🎲';
+        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است! روی صفحه یا دکمه پرتاب تاس کلیک کنید.`;
+      }
+      diceArea.classList.remove('pointer-events-none', 'opacity-50');
+      btnRollDice.classList.remove('pointer-events-none');
+      btnEndTurn.classList.remove('pointer-events-none');
+      return;
+    }
+
+    if (gameMyPlayerBadge && gameMyPlayerName && myPlayerId) {
+      gameMyPlayerBadge.classList.remove('hidden');
+      gameMyPlayerBadge.classList.add('flex');
+      const me = players.find(p => p.id === myPlayerId);
+      if (me) {
+        gameMyPlayerName.textContent = me.name;
+        gameMyPlayerName.style.backgroundColor = me.color;
+      }
+    }
+
+    if (gameNetworkStatusText) {
+      if (networkMode === 'host') {
+        const count = clientConnections.length + 1;
+        gameNetworkStatusText.textContent = `👑 میزبان اتاق ${roomCode} | 👥 ${count} دستگاه متصل`;
+      } else {
+        gameNetworkStatusText.textContent = `🌐 متصل به اتاق ${roomCode} | میزبان متصل`;
+      }
+    }
+
+    const myTurn = isMyTurnToAct();
+
+    if (myTurn) {
+      if (turnStatusBanner) {
+        turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-active';
+        if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🎲';
+        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `<span class="animate-pulse">🟢</span> <strong>نوبت شماست (${activePlayer.name})!</strong> روی صفحه یا دکمه پرتاب تاس کلیک کنید.`;
+      }
+      if (!diceRolled) {
+        diceArea.classList.remove('pointer-events-none', 'opacity-50');
+        btnRollDice.disabled = false;
+        btnRollDice.classList.remove('opacity-50', 'pointer-events-none');
+        btnEndTurn.disabled = true;
+      } else {
+        diceArea.classList.add('pointer-events-none', 'opacity-50');
+        btnRollDice.disabled = true;
+        btnEndTurn.disabled = false;
+        btnEndTurn.classList.remove('pointer-events-none', 'opacity-50');
+      }
+    } else {
+      if (turnStatusBanner) {
+        turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-waiting';
+        if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '⏳';
+        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است... لطفاً صبر کنید تا نوبت خودتان شود.`;
+      }
+      diceArea.classList.add('pointer-events-none', 'opacity-50');
+      btnRollDice.disabled = true;
+      btnRollDice.classList.add('opacity-50', 'pointer-events-none');
+      btnEndTurn.disabled = true;
+      btnEndTurn.classList.add('opacity-50', 'pointer-events-none');
+
+      if (modalLandPurchase) modalLandPurchase.classList.add('hidden');
+      if (modalPropertyManage) modalPropertyManage.classList.add('hidden');
+      if (modalSellProperty) modalSellProperty.classList.add('hidden');
+    }
+  }
+
+  function getFullGameState() {
+    return {
+      players: JSON.parse(JSON.stringify(players)),
+      startingCash,
+      turnOrder: [...turnOrder],
+      currentTurnIndex,
+      gameStarted,
+      diceRolled,
+      gameTiles: gameTiles.map(t => ({
+        id: t.id,
+        defaultPrice: t.defaultPrice,
+        houses: t.houses || 0,
+        hasHotel: !!t.hasHotel,
+        isMortgaged: !!t.isMortgaged,
+        mortgagedAmount: t.mortgagedAmount || 0
+      })),
+      gameLogs: [...gameLogs].slice(-25)
+    };
+  }
+
+  function broadcastGameState(extraEvent = null) {
+    if (networkMode !== 'host') return;
+    const msg = {
+      type: 'SYNC_STATE',
+      state: getFullGameState(),
+      event: extraEvent
+    };
+    clientConnections.forEach(conn => {
+      if (conn && conn.open) {
+        try { conn.send(msg); } catch(e){}
+      }
+    });
+  }
+
+  function sendClientAction(actionName, payload = {}) {
+    if (networkMode !== 'client' || !hostConnection || !hostConnection.open) return;
+    hostConnection.send({
+      type: 'CLIENT_ACTION',
+      action: actionName,
+      playerId: myPlayerId,
+      payload
+    });
+  }
+
+  function applySyncedGameState(state, event = null) {
+    if (!state) return;
+    if (state.players) players = state.players;
+    if (state.turnOrder) turnOrder = state.turnOrder;
+    if (typeof state.currentTurnIndex === 'number') currentTurnIndex = state.currentTurnIndex;
+    if (typeof state.startingCash === 'number') startingCash = state.startingCash;
+    if (typeof state.diceRolled === 'boolean') diceRolled = state.diceRolled;
+    if (state.gameTiles) {
+      state.gameTiles.forEach(st => {
+        const t = gameTiles.find(x => x.id === st.id);
+        if (t) {
+          t.defaultPrice = st.defaultPrice;
+          t.houses = st.houses;
+          t.hasHotel = st.hasHotel;
+          t.isMortgaged = st.isMortgaged;
+          t.mortgagedAmount = st.mortgagedAmount;
+        }
+      });
+    }
+    if (state.gameLogs) {
+      gameLogs = state.gameLogs;
+      renderLogs();
+    }
+
+    renderBoardTokens();
+    renderBoardOwnerMarkers();
+    renderBoardHouses();
+    updateActivePlayerDisplay();
+  }
+
+  function initPeerAsHost(requestedCode) {
+    const code = (requestedCode || generateRoomCode()).toUpperCase();
+    roomCode = code;
+    const peerId = 'vnt-' + code.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    try {
+      if (peerInstance) peerInstance.destroy();
+    } catch(e){}
+
+    if (typeof Peer === 'undefined') {
+      showToast('کتابخانه ارتباط آنلاین در دسترس نیست.', '⚠️');
+      return;
+    }
+
+    peerInstance = new Peer(peerId, {
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      }
+    });
+
+    peerInstance.on('open', () => {
+      networkMode = 'host';
+      myPlayerId = turnOrder[0] || 1;
+      if (hostRoomCodeDisplay) hostRoomCodeDisplay.textContent = roomCode;
+
+      const curUrl = window.location.href.split('#')[0];
+      const joinUrl = curUrl + '#room=' + roomCode;
+      renderHostQrCode(joinUrl);
+      updateHostConnectedList();
+      showToast(`اتاق با کد ${roomCode} با موفقیت ساخته شد!`, '👑');
+    });
+
+    peerInstance.on('connection', (conn) => {
+      clientConnections.push(conn);
+
+      conn.on('open', () => {
+        conn.send({
+          type: 'ROOM_WELCOME',
+          roomCode,
+          players,
+          turnOrder,
+          startingCash,
+          gameStarted
+        });
+        updateHostConnectedList();
+        showToast('یک دستگاه جدید به بازی متصل شد! 📱', 'ℹ️');
+      });
+
+      conn.on('data', (data) => {
+        handleHostReceivedData(conn, data);
+      });
+
+      conn.on('close', () => {
+        clientConnections = clientConnections.filter(c => c !== conn);
+        updateHostConnectedList();
+        showToast('یک دستگاه ارتباطش قطع شد.', 'ℹ️');
+        broadcastGameState();
+      });
+    });
+
+    peerInstance.on('error', (err) => {
+      console.warn('Host Peer error:', err);
+      if (err.type === 'unavailable-id') {
+        initPeerAsHost(generateRoomCode());
+      } else {
+        showToast('پیام شبکه: ' + (err.type || err), '⚠️');
+      }
+    });
+  }
+
+  function handleHostReceivedData(conn, data) {
+    if (!data || !data.type) return;
+
+    if (data.type === 'CLAIM_PLAYER') {
+      conn.claimedPlayerId = data.playerId;
+      conn.deviceName = data.deviceName || `دستگاه ${clientConnections.indexOf(conn) + 2}`;
+      updateHostConnectedList();
+      broadcastGameState();
+      showToast(`${conn.deviceName} کنترل ${players.find(p => p.id === data.playerId)?.name || 'بازیکن'} را انتخاب کرد.`, '👤');
+    } else if (data.type === 'CLIENT_ACTION') {
+      handleClientActionOnHost(data.action, data.playerId, data.payload);
+    }
+  }
+
+  function handleClientActionOnHost(action, pId, payload) {
+    const active = getActivePlayer();
+    if (!active || active.id !== pId) return;
+
+    if (action === 'ROLL_DICE') {
+      rollDice();
+    } else if (action === 'BUY_LAND') {
+      const tile = gameTiles.find(t => t.id === payload.tileId);
+      if (tile) completePropertyPurchase(active, tile);
+      broadcastGameState();
+    } else if (action === 'PASS_LAND') {
+      closeLandPurchaseModal();
+      broadcastGameState();
+    } else if (action === 'MORTGAGE') {
+      const tile = gameTiles.find(t => t.id === payload.tileId);
+      if (tile) executeMortgage(tile);
+    } else if (action === 'UNMORTGAGE') {
+      const tile = gameTiles.find(t => t.id === payload.tileId);
+      if (tile) executeUnmortgage(tile);
+    } else if (action === 'SELL') {
+      const tile = gameTiles.find(t => t.id === payload.tileId);
+      if (tile) executeSell(tile);
+    } else if (action === 'END_TURN') {
+      btnEndTurn.click();
+      broadcastGameState();
+    }
+  }
+
+  function connectToHostRoom(code) {
+    const cleanCode = (code || '').toUpperCase().trim();
+    if (!cleanCode) {
+      showToast('لطفاً کد اتاق را وارد کنید.', '⚠️');
+      return;
+    }
+    roomCode = cleanCode;
+    const targetPeerId = 'vnt-' + cleanCode.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    joinStatusBox.classList.remove('hidden');
+    joinStatusText.innerHTML = `<span>⏳</span><span>در حال اتصال به اتاق ${cleanCode}...</span>`;
+    joinStatusText.className = 'font-bold text-amber-400 flex items-center justify-center gap-1.5';
+
+    try {
+      if (peerInstance) peerInstance.destroy();
+    } catch(e){}
+
+    if (typeof Peer === 'undefined') {
+      showToast('کتابخانه ارتباط آنلاین در دسترس نیست.', '⚠️');
+      return;
+    }
+
+    peerInstance = new Peer({
+      debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      }
+    });
+
+    peerInstance.on('open', () => {
+      hostConnection = peerInstance.connect(targetPeerId, { reliable: true });
+
+      hostConnection.on('open', () => {
+        networkMode = 'client';
+        joinStatusText.innerHTML = `<span>✅</span><span>به اتاق ${roomCode} متصل شدید!</span>`;
+        joinStatusText.className = 'font-bold text-emerald-400 flex items-center justify-center gap-1.5';
+        joinPlayerSelectSection.classList.remove('hidden');
+        showToast('با موفقیت به میزبان وصل شدید!', '✅');
+      });
+
+      hostConnection.on('data', (data) => {
+        handleClientReceivedData(data);
+      });
+
+      hostConnection.on('close', () => {
+        showToast('ارتباط با میزبان قطع شد.', '⚠️');
+        joinStatusText.innerHTML = `<span>❌</span><span>ارتباط با میزبان قطع شد.</span>`;
+        joinStatusText.className = 'font-bold text-rose-400 flex items-center justify-center gap-1.5';
+      });
+
+      hostConnection.on('error', (err) => {
+        showToast('خطای اتصال به میزبان: ' + err, '❌');
+      });
+    });
+
+    peerInstance.on('error', (err) => {
+      console.warn('Client peer error:', err);
+      joinStatusText.innerHTML = `<span>❌</span><span>اتاق یافت نشد. لطفاً کد را بررسی کنید.</span>`;
+      joinStatusText.className = 'font-bold text-rose-400 flex items-center justify-center gap-1.5';
+      showToast('اتاق پیدا نشد یا آفلاین است.', '⚠️');
+    });
+  }
+
+  function handleClientReceivedData(data) {
+    if (!data || !data.type) return;
+
+    if (data.type === 'ROOM_WELCOME') {
+      if (data.players) {
+        players = data.players;
+        renderPlayers();
+      }
+      if (data.turnOrder) {
+        turnOrder = data.turnOrder;
+        renderTurnOrder();
+      }
+      if (data.startingCash) {
+        startingCash = data.startingCash;
+        inputStartingCash.value = startingCash;
+      }
+      populateJoinPlayerSelect();
+      if (data.gameStarted) {
+        setupView.classList.add('hidden');
+        gameView.classList.remove('hidden');
+      }
+    } else if (data.type === 'GAME_START') {
+      applySyncedGameState(data.state);
+      setupView.classList.add('hidden');
+      gameView.classList.remove('hidden');
+      window.gameAudio.playCashChime();
+      showToast('بازی توسط میزبان آغاز شد!', '🎉');
+    } else if (data.type === 'SYNC_STATE') {
+      applySyncedGameState(data.state, data.event);
+    } else if (data.type === 'EVENT_DICE_ROLLED') {
+      renderDiceFaces(data.val1, data.val2);
+      const sum = data.val1 + data.val2;
+      diceResultText.textContent = `تاس اول: ${data.val1} | تاس دوم: ${data.val2} (مجموع: ${sum})`;
+      diceSumBadge.textContent = `مهره ${sum} خانه به جلو حرکت می‌کند`;
+    }
+  }
+
+  function populateJoinPlayerSelect() {
+    if (!selectJoinPlayer) return;
+    selectJoinPlayer.innerHTML = players.map(p => {
+      return `<option value="${p.id}">${p.name} (مهره ${p.id})</option>`;
+    }).join('');
+  }
+
+  function renderHostQrCode(url) {
+    if (!hostQrCode) return;
+    hostQrCode.innerHTML = '';
+    if (typeof QRCode !== 'undefined') {
+      try {
+        new QRCode(hostQrCode, {
+          text: url,
+          width: 140,
+          height: 140,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } catch(e) {
+        console.warn('QR error:', e);
+      }
+    }
+  }
+
+  function updateHostConnectedList() {
+    if (!hostConnectedPeersList) return;
+    hostConnectedPeersList.innerHTML = '';
+
+    const hostEl = document.createElement('div');
+    hostEl.className = 'p-2.5 rounded-lg bg-indigo-950/60 border border-indigo-500/30 flex items-center justify-between text-xs';
+    const hostPlayer = players.find(p => p.id === myPlayerId) || players[0];
+    hostEl.innerHTML = `
+      <div class="flex items-center gap-2">
+        <span class="text-sm">👑</span>
+        <span class="font-bold text-white">این گوشی (میزبان)</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${hostPlayer?.color || '#10b981'};"></span>
+        <span class="font-bold text-indigo-200">${hostPlayer?.name || 'بازیکن ۱'}</span>
+      </div>
+    `;
+    hostConnectedPeersList.appendChild(hostEl);
+
+    clientConnections.forEach((conn, idx) => {
+      const clientPlayer = players.find(p => p.id === conn.claimedPlayerId);
+      const clientEl = document.createElement('div');
+      clientEl.className = 'p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-xs';
+      clientEl.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-sm">📱</span>
+          <span class="font-bold text-slate-300">گوشی ${idx + 2}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          ${clientPlayer ? `
+            <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${clientPlayer.color};"></span>
+            <span class="font-bold text-emerald-300">${clientPlayer.name}</span>
+          ` : `
+            <span class="text-slate-500 italic">در حال انتخاب بازیکن...</span>
+          `}
+        </div>
+      `;
+      hostConnectedPeersList.appendChild(clientEl);
+    });
+
+    if (hostConnectedCount) {
+      hostConnectedCount.textContent = `${clientConnections.length + 1} دستگاه متصل`;
+    }
+  }
+
+  function initOnlineManager() {
+    if (btnModeOffline) {
+      btnModeOffline.addEventListener('click', () => {
+        networkMode = 'offline';
+        myPlayerId = null;
+        panelOnlineSetup.classList.add('hidden');
+        btnModeOffline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 bg-emerald-600 text-white shadow';
+        btnModeOnline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 text-slate-300 hover:text-white';
+        try { if (peerInstance) peerInstance.destroy(); } catch(e){}
+        showToast('حالت بازی آفلاین (تک‌گوشی) انتخاب شد.', '📱');
+      });
+    }
+
+    if (btnModeOnline) {
+      btnModeOnline.addEventListener('click', () => {
+        panelOnlineSetup.classList.remove('hidden');
+        btnModeOnline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 bg-indigo-600 text-white shadow';
+        btnModeOffline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 text-slate-300 hover:text-white';
+        if (!roomCode) {
+          initPeerAsHost();
+        }
+      });
+    }
+
+    if (tabHost) {
+      tabHost.addEventListener('click', () => {
+        viewHostLobby.classList.remove('hidden');
+        viewJoinLobby.classList.add('hidden');
+        tabHost.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-md transition';
+        tabJoin.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+        if (!roomCode || networkMode !== 'host') {
+          initPeerAsHost();
+        }
+      });
+    }
+
+    if (tabJoin) {
+      tabJoin.addEventListener('click', () => {
+        viewJoinLobby.classList.remove('hidden');
+        viewHostLobby.classList.add('hidden');
+        tabJoin.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-md transition';
+        tabHost.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
+      });
+    }
+
+    if (btnCopyRoomCode) {
+      btnCopyRoomCode.addEventListener('click', () => {
+        if (roomCode) {
+          navigator.clipboard?.writeText(roomCode);
+          showToast(`کد اتاق (${roomCode}) کپی شد! 📋`, '✅');
+        }
+      });
+    }
+
+    if (btnCopyJoinLink) {
+      btnCopyJoinLink.addEventListener('click', () => {
+        if (roomCode) {
+          const curUrl = window.location.href.split('#')[0];
+          const joinUrl = curUrl + '#room=' + roomCode;
+          navigator.clipboard?.writeText(joinUrl);
+          showToast('لینک دعوت به بازی در حافظه کپی شد! 🔗', '✅');
+        }
+      });
+    }
+
+    if (btnConnectToHost) {
+      btnConnectToHost.addEventListener('click', () => {
+        const code = inputJoinRoomCode.value;
+        connectToHostRoom(code);
+      });
+    }
+
+    if (btnConfirmJoinPlayer) {
+      btnConfirmJoinPlayer.addEventListener('click', () => {
+        const chosenId = parseInt(selectJoinPlayer.value, 10);
+        myPlayerId = chosenId;
+        const p = players.find(x => x.id === chosenId);
+        if (hostConnection && hostConnection.open) {
+          hostConnection.send({
+            type: 'CLAIM_PLAYER',
+            playerId: chosenId,
+            deviceName: p ? p.name : 'مهمان'
+          });
+        }
+        showToast(`شما به عنوان "${p?.name || 'بازیکن'}" ثبت شدید. منتظر شروع بازی باشید!`, '🎉');
+        joinStatusText.innerHTML = `<span>🎮</span><span>شما به عنوان <strong>${p?.name || ''}</strong> ثبت شدید!</span>`;
+      });
+    }
+
+    checkUrlForRoomCode();
+  }
+
+  function checkUrlForRoomCode() {
+    if (window.location.hash) {
+      const match = window.location.hash.match(/room=([A-Za-z0-9-]+)/i);
+      if (match && match[1]) {
+        const code = match[1].toUpperCase();
+        panelOnlineSetup.classList.remove('hidden');
+        btnModeOnline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 bg-indigo-600 text-white shadow';
+        btnModeOffline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 text-slate-300 hover:text-white';
+        tabJoin.click();
+        inputJoinRoomCode.value = code;
+        showToast(`کد اتاق ${code} از لینک دریافت شد. روی اتصال کلیک کنید.`, '🔗');
+      }
+    }
+  }
+
   // Initial Boot: explicitly hide all modals and overlays on startup
   [
     modalLandPurchase,
     modalSellProperty,
+    modalPropertyManage,
     modalNoMoney,
     modalLoanInput,
     modalCardEvent,
@@ -2252,5 +3181,6 @@
   renderPropertyPrices();
   renderPlayers();
   renderTurnOrder();
+  initOnlineManager();
 
 })();

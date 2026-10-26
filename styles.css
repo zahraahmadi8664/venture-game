@@ -409,3 +409,50 @@ body {
     transform: translate(-50%, 0);
   }
 }
+
+/* Mortgage Indicator on Board */
+.tile-mortgage-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(254, 202, 202, 0.7);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+  z-index: 15;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+/* Online status badges & banners */
+.turn-banner-active {
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.35), rgba(16, 185, 129, 0.2));
+  border: 1px solid rgba(52, 211, 153, 0.6);
+  color: #ecfdf5;
+}
+
+.turn-banner-waiting {
+  background: linear-gradient(90deg, rgba(71, 85, 105, 0.25), rgba(51, 65, 85, 0.4), rgba(71, 85, 105, 0.25));
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.qr-code-box {
+  background: #ffffff;
+  padding: 10px;
+  border-radius: 12px;
+  display: inline-block;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+}
+.qr-code-box img,
+.qr-code-box canvas {
+  margin: 0 auto;
+  border-radius: 6px;
+  display: block;
+}

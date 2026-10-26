@@ -2,11 +2,16 @@
 import base64
 import re
 import os
+import shutil
 
 def build():
     base_dir = os.path.dirname(os.path.abspath(__file__))
 
-    with open(os.path.join(base_dir, "index.html"), "r", encoding="utf-8") as f:
+    source_html_path = os.path.join(base_dir, "index.source.html")
+    if not os.path.exists(source_html_path):
+        source_html_path = os.path.join(base_dir, "index.html")
+
+    with open(source_html_path, "r", encoding="utf-8") as f:
         html = f.read()
 
     with open(os.path.join(base_dir, "styles.css"), "r", encoding="utf-8") as f:
@@ -21,22 +26,38 @@ def build():
     with open(os.path.join(base_dir, "app.js"), "r", encoding="utf-8") as f:
         app_js = f.read()
 
+    # Tailwind JS - safe replace using lambda
+    tailwind_path = os.path.join(base_dir, "tailwind.min.js")
+    if os.path.exists(tailwind_path):
+        with open(tailwind_path, "r", encoding="utf-8") as f:
+            tailwind_js = f.read()
+        html = re.sub(r'<script\s+src=[\'"]https://cdn\.tailwindcss\.com[\'"]\s*></script>', lambda m: f'<script>\n{tailwind_js}\n</script>', html)
+
+    # PeerJS - safe replace using lambda
+    peerjs_path = os.path.join(base_dir, "peerjs.min.js")
+    if os.path.exists(peerjs_path):
+        with open(peerjs_path, "r", encoding="utf-8") as f:
+            peerjs_js = f.read()
+        html = re.sub(r'<script\s+src=[\'"]peerjs\.min\.js[\'"]\s*></script>', lambda m: f'<script>\n{peerjs_js}\n</script>', html)
+
+    # QRCode JS - safe replace using lambda
+    qrcode_path = os.path.join(base_dir, "qrcode.min.js")
+    if os.path.exists(qrcode_path):
+        with open(qrcode_path, "r", encoding="utf-8") as f:
+            qrcode_js = f.read()
+        html = re.sub(r'<script\s+src=[\'"]qrcode\.min\.js[\'"]\s*></script>', lambda m: f'<script>\n{qrcode_js}\n</script>', html)
+
     board_path = os.path.join(base_dir, "assets", "board.jpg")
-    with open(board_path, "rb") as f:
-        board_b64 = base64.b64encode(f.read()).decode("utf-8")
+    if os.path.exists(board_path):
+        with open(board_path, "rb") as f:
+            board_b64 = base64.b64encode(f.read()).decode("utf-8")
+        html = html.replace('src="assets/board.jpg"', f'src="data:image/jpeg;base64,{board_b64}"')
 
     # Inlining CSS
     style_tag = f"<style>\n{css}\n</style>"
-    html = re.sub(r'<link\s+rel=[\'"]stylesheet[\'"]\s+href=[\'"]styles\.css[\'"]\s*>', style_tag, html)
-
-    # Inlining Base64 board image
-    html = html.replace('src="assets/board.jpg"', f'src="data:image/jpeg;base64,{board_b64}"')
+    html = re.sub(r'<link\s+rel=[\'"]stylesheet[\'"]\s+href=[\'"]styles\.css[\'"]\s*>', lambda m: style_tag, html)
 
     # Inlining scripts
-    script_tags = """  <script src="audio.js"></script>
-  <script src="gameData.js"></script>
-  <script src="app.js"></script>"""
-
     inline_script = f"""  <script>
 {audio_js}
 
@@ -45,14 +66,22 @@ def build():
 {app_js}
   </script>"""
 
-    if script_tags in html:
-        html = html.replace(script_tags, inline_script)
-    else:
-        html = re.sub(r'<script\s+src="audio\.js"></script>\s*<script\s+src="gameData\.js"></script>\s*<script\s+src="app\.js"></script>', inline_script, html)
+    html = re.sub(r'<script\s+src=[\'"]audio\.js[\'"]\s*></script>\s*<script\s+src=[\'"]gameData\.js[\'"]\s*></script>\s*<script\s+src=[\'"]app\.js[\'"]\s*></script>', lambda m: inline_script, html)
 
     out_file = os.path.join(base_dir, "venture_game.html")
     with open(out_file, "w", encoding="utf-8") as f:
         f.write(html)
+
+    # Also keep index.html in sync
+    index_out = os.path.join(base_dir, "index.html")
+    with open(index_out, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # Copy to downloads if available
+    dl_dir = os.path.expanduser("~/Downloads")
+    if os.path.exists(dl_dir):
+        shutil.copy2(out_file, os.path.join(dl_dir, "venture_game.html"))
+        print(f"Copied to {os.path.join(dl_dir, 'venture_game.html')}")
 
     print(f"venture_game.html generated successfully ({len(html)} bytes).")
 
