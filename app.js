@@ -90,6 +90,14 @@
   const joinPlayerSelectSection = document.getElementById('joinPlayerSelectSection');
   const selectJoinPlayer = document.getElementById('selectJoinPlayer');
   const btnConfirmJoinPlayer = document.getElementById('btnConfirmJoinPlayer');
+  const setupFormsContainer = document.getElementById('setupFormsContainer');
+  const inputJoinPlayerName = document.getElementById('inputJoinPlayerName');
+  const clientWaitingLobby = document.getElementById('clientWaitingLobby');
+  const clientAssignedPlayerBadge = document.getElementById('clientAssignedPlayerBadge');
+  const clientHostNameText = document.getElementById('clientHostNameText');
+  const clientLobbyPlayersList = document.getElementById('clientLobbyPlayersList');
+  const gamePresenceContainer = document.getElementById('gamePresenceContainer');
+  const gameOnlinePresenceList = document.getElementById('gameOnlinePresenceList');
 
   // In-Game Turn and Network Status Banners
   const turnStatusBanner = document.getElementById('turnStatusBanner');
@@ -203,6 +211,38 @@
   const toastNotice = document.getElementById('toastNotice');
   const toastIcon = document.getElementById('toastIcon');
   const toastText = document.getElementById('toastText');
+
+  // Safe clipboard copy function supporting HTTPS, HTTP, and file://
+  function copyTextToClipboard(text) {
+    if (!text) return false;
+    let copied = false;
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        navigator.clipboard.writeText(text);
+        copied = true;
+      } catch (err) {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      try {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        textArea.style.top = '0';
+        textArea.setAttribute('readonly', '');
+        document.body.appendChild(textArea);
+        textArea.select();
+        textArea.setSelectionRange(0, 99999);
+        copied = document.execCommand('copy');
+        document.body.removeChild(textArea);
+      } catch (err) {
+        console.warn('Fallback copy error:', err);
+      }
+    }
+    return copied;
+  }
 
   // Format numbers to USD currency string
   function formatMoney(amount) {
@@ -585,6 +625,19 @@
 
     addGameLog(`🎮 بازی جدید Venture آغاز شد با سرمایه اولیه ${formatMoney(startingCash)}!`, true);
     addGameLog(`🎲 نوبت اول متعلق به ${getActivePlayer().name} است.`);
+
+    if (networkMode === 'host') {
+      const startMsg = {
+        type: 'GAME_START',
+        state: getFullGameState()
+      };
+      clientConnections.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(startMsg); } catch(e){}
+        }
+      });
+    }
+    updateGamePresenceBar();
   });
 
   // Render clickable hotspots on board tiles
@@ -1359,7 +1412,7 @@
     quickLoanChipsContainer.innerHTML = '';
     const ratios = [0.25, 0.50, 0.75, 1.0];
     ratios.forEach(r => {
-      const val = roundRent(Math.round(maxLoan * r), startingCash);
+      const val = Math.round(maxLoan * r);
       const chip = document.createElement('button');
       chip.type = 'button';
       chip.className = 'quick-loan-chip px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 transition cursor-pointer active:scale-95';
@@ -1407,11 +1460,12 @@
       if (loanRepaySection) loanRepaySection.classList.add('hidden');
       if (loanTakeSection) loanTakeSection.classList.remove('hidden');
 
-      const maxLoan = roundRent(Math.round(startingCash * 0.50), startingCash);
-      const defLoan = roundRent(Math.round(startingCash * 0.15), startingCash);
+      // Requirement: Max loan is strictly $300,000
+      const maxLoan = 300000;
+      const defLoan = 100000;
       inputLoanAmount.value = defLoan;
       inputLoanAmount.max = maxLoan;
-      inputLoanAmount.min = roundRent(Math.round(startingCash * 0.05), startingCash);
+      inputLoanAmount.min = 10000;
 
       renderQuickLoanChips(maxLoan);
     }
@@ -1466,7 +1520,8 @@
     }
 
     const requestedAmount = parseInt(inputLoanAmount.value, 10);
-    const maxAllowedLoan = Math.max(10, Math.round(startingCash * 0.50));
+    // Requirement: Max loan is strictly $300,000
+    const maxAllowedLoan = 300000;
 
     if (isNaN(requestedAmount) || requestedAmount <= 0) {
       window.gameAudio.playBuzzer();
@@ -1477,7 +1532,7 @@
 
     if (requestedAmount > maxAllowedLoan) {
       window.gameAudio.playBuzzer();
-      loanWarningText.textContent = `حداکثر سقف مجاز وام ${formatMoney(maxAllowedLoan)} است (۵۰٪ سرمایه اولیه)!`;
+      loanWarningText.textContent = `حداکثر سقف مجاز دریافت وام ${formatMoney(maxAllowedLoan)} است!`;
       loanWarningMsg.classList.remove('hidden');
       return;
     }
@@ -2844,6 +2899,80 @@
     return false;
   }
 
+  // Minecraft-style live player presence bar in game view
+  function updateGamePresenceBar() {
+    if (!gamePresenceContainer || !gameOnlinePresenceList) return;
+
+    if (networkMode === 'offline') {
+      gamePresenceContainer.classList.add('hidden');
+      return;
+    }
+
+    gamePresenceContainer.classList.remove('hidden');
+    gamePresenceContainer.classList.add('flex');
+    gameOnlinePresenceList.innerHTML = '';
+
+    players.forEach(p => {
+      let isOnline = false;
+      let roleLabel = '';
+
+      if (networkMode === 'host') {
+        if (p.id === myPlayerId) {
+          isOnline = true;
+          roleLabel = '👑 میزبان';
+        } else {
+          const clientConn = clientConnections.find(c => c.claimedPlayerId === p.id && c.open);
+          if (clientConn) {
+            isOnline = true;
+            roleLabel = '🟢 آنلاین';
+          } else {
+            isOnline = false;
+            roleLabel = '🔴 قطع اتصال';
+          }
+        }
+      } else if (networkMode === 'client') {
+        if (p.id === myPlayerId) {
+          isOnline = true;
+          roleLabel = 'شما (🟢)';
+        } else if (p.id === 1) {
+          isOnline = !!(hostConnection && hostConnection.open);
+          roleLabel = '👑 میزبان';
+        } else {
+          isOnline = true;
+          roleLabel = '🟢 آنلاین';
+        }
+      }
+
+      const badge = document.createElement('div');
+      badge.className = `px-2.5 py-1 rounded-lg bg-slate-950 border ${isOnline ? 'border-emerald-500/50 text-emerald-200' : 'border-rose-500/50 text-rose-300'} font-bold flex items-center gap-1.5 text-xs shadow-sm`;
+      badge.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}"></span>
+        <span style="color: ${p.color};">${p.name}</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded ${isOnline ? 'bg-emerald-950 text-emerald-300 border border-emerald-500/40' : 'bg-rose-950 text-rose-300 border border-rose-500/40'}">${roleLabel}</span>
+      `;
+      gameOnlinePresenceList.appendChild(badge);
+    });
+  }
+
+  function updateClientLobbyList() {
+    if (!clientLobbyPlayersList) return;
+    clientLobbyPlayersList.innerHTML = players.map(p => {
+      const isMe = (p.id === myPlayerId);
+      const isHost = (p.id === 1);
+      return `
+        <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-xs">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="font-bold text-white" style="color: ${p.color};">${p.name}</span>
+            ${isMe ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-500/40">شما</span>' : ''}
+            ${isHost ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-500/40">میزبان</span>' : ''}
+          </div>
+          <span class="text-[11px] text-emerald-400 font-bold">🟢 آنلاین</span>
+        </div>
+      `;
+    }).join('');
+  }
+
   function updateTurnControlsUI() {
     const activePlayer = getActivePlayer();
     if (!activePlayer) return;
@@ -2881,6 +3010,7 @@
       }
     }
 
+    updateGamePresenceBar();
     const myTurn = isMyTurnToAct();
 
     if (myTurn) {
@@ -3070,11 +3200,38 @@
     if (!data || !data.type) return;
 
     if (data.type === 'CLAIM_PLAYER') {
-      conn.claimedPlayerId = data.playerId;
-      conn.deviceName = data.deviceName || `دستگاه ${clientConnections.indexOf(conn) + 2}`;
+      // Find unassigned player or assigned
+      let pId = data.playerId;
+      if (!pId) {
+        const freePlayer = players.find(p => p.id !== myPlayerId && !clientConnections.some(c => c !== conn && c.claimedPlayerId === p.id));
+        pId = freePlayer ? freePlayer.id : (clientConnections.indexOf(conn) + 2);
+      }
+      conn.claimedPlayerId = pId;
+      const customName = (data.customName || data.deviceName || '').trim();
+      const p = players.find(x => x.id === pId);
+      if (p) {
+        if (customName) {
+          p.name = customName;
+        }
+        conn.playerName = p.name;
+      }
+
+      window.gameAudio.playCashChime();
+      renderPlayers();
+      renderTurnOrder();
       updateHostConnectedList();
-      broadcastGameState();
-      showToast(`${conn.deviceName} کنترل ${players.find(p => p.id === data.playerId)?.name || 'بازیکن'} را انتخاب کرد.`, '👤');
+      updateGamePresenceBar();
+      broadcastGameState({ type: 'PLAYER_JOINED', playerName: p ? p.name : 'بازیکن جدید' });
+      showToast(`🎮 «${p ? p.name : 'بازیکن جدید'}» وارد بازی شد! (🟢 آنلاین)`, '🎮');
+      addGameLog(`🌐 بازیکن «${p ? p.name : 'مهمان'}» به اتاق بازی متصل شد.`, true);
+
+      // Confirm assignment back to client
+      conn.send({
+        type: 'CLAIM_CONFIRMED',
+        playerId: pId,
+        playerName: p ? p.name : '',
+        hostName: players.find(x => x.id === myPlayerId)?.name || 'میزبان'
+      });
     } else if (data.type === 'CLIENT_ACTION') {
       handleClientActionOnHost(data.action, data.playerId, data.payload);
     }
@@ -3111,7 +3268,7 @@
     }
   }
 
-  function connectToHostRoom(code) {
+  function connectToHostRoom(code, chosenName = '') {
     const cleanCode = (code || '').toUpperCase().trim();
     if (!cleanCode) {
       showToast('لطفاً کد اتاق را وارد کنید.', '⚠️');
@@ -3120,6 +3277,7 @@
     roomCode = cleanCode;
     const targetPeerId = 'vnt-' + cleanCode.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+    if (setupFormsContainer) setupFormsContainer.classList.add('hidden');
     joinStatusBox.classList.remove('hidden');
     joinStatusText.innerHTML = `<span>⏳</span><span>در حال اتصال به اتاق ${cleanCode}...</span>`;
     joinStatusText.className = 'font-bold text-amber-400 flex items-center justify-center gap-1.5';
@@ -3148,10 +3306,18 @@
 
       hostConnection.on('open', () => {
         networkMode = 'client';
+        if (setupFormsContainer) setupFormsContainer.classList.add('hidden');
         joinStatusText.innerHTML = `<span>✅</span><span>به اتاق ${roomCode} متصل شدید!</span>`;
         joinStatusText.className = 'font-bold text-emerald-400 flex items-center justify-center gap-1.5';
-        joinPlayerSelectSection.classList.remove('hidden');
+        if (clientWaitingLobby) clientWaitingLobby.classList.remove('hidden');
         showToast('با موفقیت به میزبان وصل شدید!', '✅');
+
+        // Automatically claim slot with user's entered name
+        const pName = chosenName || (inputJoinPlayerName ? inputJoinPlayerName.value.trim() : '') || 'بازیکن مهمان';
+        hostConnection.send({
+          type: 'CLAIM_PLAYER',
+          customName: pName
+        });
       });
 
       hostConnection.on('data', (data) => {
@@ -3183,21 +3349,30 @@
     if (data.type === 'ROOM_WELCOME') {
       if (data.players) {
         players = data.players;
-        renderPlayers();
       }
       if (data.turnOrder) {
         turnOrder = data.turnOrder;
-        renderTurnOrder();
       }
       if (data.startingCash) {
         startingCash = data.startingCash;
-        inputStartingCash.value = startingCash;
       }
-      populateJoinPlayerSelect();
+      updateClientLobbyList();
+      if (setupFormsContainer) setupFormsContainer.classList.add('hidden');
       if (data.gameStarted) {
         setupView.classList.add('hidden');
         gameView.classList.remove('hidden');
+        updateGamePresenceBar();
       }
+    } else if (data.type === 'CLAIM_CONFIRMED') {
+      myPlayerId = data.playerId;
+      if (clientAssignedPlayerBadge) {
+        clientAssignedPlayerBadge.textContent = `${data.playerName} (بازیکن ${data.playerId})`;
+      }
+      if (clientHostNameText) {
+        clientHostNameText.textContent = data.hostName || 'میزبان';
+      }
+      updateClientLobbyList();
+      showToast(`شما با موفقیت به عنوان «${data.playerName}» ثبت شدید!`, '🎮');
     } else if (data.type === 'GAME_START') {
       applySyncedGameState(data.state);
       setupView.classList.add('hidden');
@@ -3206,6 +3381,8 @@
       showToast('بازی توسط میزبان آغاز شد!', '🎉');
     } else if (data.type === 'SYNC_STATE') {
       applySyncedGameState(data.state, data.event);
+      updateClientLobbyList();
+      updateGamePresenceBar();
     } else if (data.type === 'EVENT_DICE_ROLLED') {
       renderDiceFaces(data.val1, data.val2);
       const sum = data.val1 + data.val2;
@@ -3291,9 +3468,11 @@
         networkMode = 'offline';
         myPlayerId = null;
         panelOnlineSetup.classList.add('hidden');
+        if (setupFormsContainer) setupFormsContainer.classList.remove('hidden');
         btnModeOffline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 bg-emerald-600 text-white shadow';
         btnModeOnline.className = 'px-3 sm:px-4 py-1.5 rounded-lg transition active:scale-95 text-slate-300 hover:text-white';
         try { if (peerInstance) peerInstance.destroy(); } catch(e){}
+        updateGamePresenceBar();
         showToast('حالت بازی آفلاین (تک‌گوشی) انتخاب شد.', '📱');
       });
     }
@@ -3313,6 +3492,7 @@
       tabHost.addEventListener('click', () => {
         viewHostLobby.classList.remove('hidden');
         viewJoinLobby.classList.add('hidden');
+        if (setupFormsContainer) setupFormsContainer.classList.remove('hidden');
         tabHost.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-md transition';
         tabJoin.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
         if (!roomCode || networkMode !== 'host') {
@@ -3325,6 +3505,8 @@
       tabJoin.addEventListener('click', () => {
         viewJoinLobby.classList.remove('hidden');
         viewHostLobby.classList.add('hidden');
+        // User requirement: When joining, hide host settings so joiner does not see editable setup forms
+        if (setupFormsContainer) setupFormsContainer.classList.add('hidden');
         tabJoin.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-indigo-600 text-white shadow-md transition';
         tabHost.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-300 hover:text-white transition';
       });
@@ -3333,7 +3515,7 @@
     if (btnCopyRoomCode) {
       btnCopyRoomCode.addEventListener('click', () => {
         if (roomCode) {
-          navigator.clipboard?.writeText(roomCode);
+          copyTextToClipboard(roomCode);
           showToast(`کد اتاق (${roomCode}) کپی شد! 📋`, '✅');
         }
       });
@@ -3344,7 +3526,7 @@
         if (roomCode) {
           const curUrl = window.location.href.split('#')[0];
           const joinUrl = curUrl + '#room=' + roomCode;
-          navigator.clipboard?.writeText(joinUrl);
+          copyTextToClipboard(joinUrl);
           showToast('لینک دعوت به بازی در حافظه کپی شد! 🔗', '✅');
         }
       });
@@ -3353,7 +3535,8 @@
     if (btnConnectToHost) {
       btnConnectToHost.addEventListener('click', () => {
         const code = inputJoinRoomCode.value;
-        connectToHostRoom(code);
+        const name = inputJoinPlayerName ? inputJoinPlayerName.value.trim() : '';
+        connectToHostRoom(code, name);
       });
     }
 
