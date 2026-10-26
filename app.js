@@ -1169,8 +1169,8 @@
   function handlePassGo(player) {
     window.gameAudio.playGoPass();
 
-    // Passing GO gives standard reward
-    const goReward = Math.round(startingCash * 0.05); // 5% of starting cash
+    // Passing GO gives fixed 00,000 reward
+    const goReward = 200000;
 
     // Requirement:
     // "وقتی که یه نفر به بانک ۵۰۰۰ دلار بدهی داره برای وام و از گو رد میشه ۵۰۰۰ دلار به خودش داده نمی‌شه و وامش با بانک تسویه شه فقط وامش با بانک تسویه میشه و خودشم هیچ پولی دریافت نمی‌کنه"
