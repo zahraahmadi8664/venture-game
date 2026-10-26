@@ -2040,8 +2040,8 @@ window.GAME_DATA = {
   // --- STATE ---
   let gameTiles = JSON.parse(JSON.stringify(window.GAME_DATA.DEFAULT_TILES));
   let players = [
-    { id: 1, name: "بازیکن شماره ۱", color: "#10b981", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailTurns: 0, jailCards: 0 },
-    { id: 2, name: "بازیکن شماره ۲", color: "#3b82f6", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailTurns: 0, jailCards: 0 }
+    { id: 1, name: "بازیکن شماره ۱", color: "#10b981", cash: 1000000, debt: 0, playerDebts: {}, position: 0, properties: [], inJail: false, jailTurns: 0, jailCards: 0 },
+    { id: 2, name: "بازیکن شماره ۲", color: "#3b82f6", cash: 1000000, debt: 0, playerDebts: {}, position: 0, properties: [], inJail: false, jailTurns: 0, jailCards: 0 }
   ];
   let startingCash = 1000000;
   let turnOrder = [1, 2]; // Player IDs in turn order
@@ -2587,6 +2587,7 @@ window.GAME_DATA = {
     players.forEach(p => {
       p.cash = startingCash;
       p.debt = 0;
+      p.playerDebts = {};
       p.position = 0;
       p.properties = [];
       p.inJail = false;
@@ -2654,7 +2655,12 @@ window.GAME_DATA = {
     activePlayerAvatar.textContent = player.id;
     activePlayerName.textContent = player.name;
     activePlayerCash.textContent = formatMoney(player.cash);
-    activePlayerDebt.textContent = formatMoney(player.debt);
+    const totalOwedToOthers = Object.values(player.playerDebts || {}).reduce((sum, v) => sum + (v > 0 ? v : 0), 0);
+    if (totalOwedToOthers > 0) {
+      activePlayerDebt.innerHTML = `${formatMoney(player.debt)} <span class="text-[11px] text-amber-300 font-bold block">(+${formatMoney(totalOwedToOthers)} به رقبا)</span>`;
+    } else {
+      activePlayerDebt.textContent = formatMoney(player.debt);
+    }
 
     // Adjust loan / debt repayment button in header based on active debt
     if (btnManualLoan) {
@@ -3096,32 +3102,80 @@ window.GAME_DATA = {
     handleTileLanding(player, gameTiles[player.position]);
   }
 
+  // ----------------------------------------------------
+  // AUTO-SETTLE PLAYER-TO-PLAYER DEBTS
+  // Requirement:
+  // "در اولین فرصت هر وقت ۲۰ هزار دلار داشت به صورت خودکار از حسابش ۲۰ هزار دلار کم میشه و به بازیکن شماره ۲ داده می‌شه"
+  // ----------------------------------------------------
+  function settlePlayerDebts(player) {
+    if (!player || !player.playerDebts || player.cash <= 0) return;
+
+    const creditorIds = Object.keys(player.playerDebts);
+    for (const cIdStr of creditorIds) {
+      if (player.cash <= 0) break;
+      const creditorId = Number(cIdStr);
+      const debtAmount = player.playerDebts[creditorId];
+      if (!debtAmount || debtAmount <= 0) {
+        delete player.playerDebts[creditorId];
+        continue;
+      }
+
+      const creditor = players.find(p => p.id === creditorId);
+      if (!creditor) {
+        delete player.playerDebts[creditorId];
+        continue;
+      }
+
+      const payAmount = Math.min(player.cash, debtAmount);
+      player.cash -= payAmount;
+      creditor.cash += payAmount;
+      player.playerDebts[creditorId] -= payAmount;
+
+      window.gameAudio.playCashChime();
+
+      if (player.playerDebts[creditorId] === 0) {
+        delete player.playerDebts[creditorId];
+        addGameLog(`🤝 تسویه خودکار بدهی بین بازیکنان: مبلغ ${formatMoney(payAmount)} از موجودی ${player.name} کسر و به حساب ${creditor.name} واریز شد (بدهی کاملاً تسویه گردید).`, true);
+        showToast(`بدهی ${formatMoney(payAmount)} به ${creditor.name} کاملاً تسویه شد!`, '🤝');
+      } else {
+        addGameLog(`🤝 پرداخت خودکار بخشی از بدهی بین بازیکنان: مبلغ ${formatMoney(payAmount)} از موجودی ${player.name} کسر و به ${creditor.name} پرداخت شد (باقیمانده بدهی: ${formatMoney(player.playerDebts[creditorId])}).`);
+        showToast(`کسر خودکار ${formatMoney(payAmount)} بابت بدهی به ${creditor.name}`, '🤝');
+      }
+
+      // If creditor also had debts to other players, cascade settlement
+      settlePlayerDebts(creditor);
+    }
+  }
+
   // Handle Passing GO (عبور از خط گو)
   function handlePassGo(player) {
     window.gameAudio.playGoPass();
 
     // Passing GO gives standard reward
     const goReward = Math.round(startingCash * 0.05); // 5% of starting cash
-    player.cash += goReward;
-    addGameLog(`🏁 ${player.name} از خط شروع (GO) عبور کرد و ${formatMoney(goReward)} پاداش گرفت.`);
 
-    // Loan repayment check on passing GO (کسر منصفانه قسط متناسب با سرمایه اولیه)
+    // Requirement:
+    // "وقتی که یه نفر به بانک ۵۰۰۰ دلار بدهی داره برای وام و از گو رد میشه ۵۰۰۰ دلار به خودش داده نمی‌شه و وامش با بانک تسویه شه فقط وامش با بانک تسویه میشه و خودشم هیچ پولی دریافت نمی‌کنه"
     if (player.debt > 0) {
-      const installment = Math.min(roundRent(Math.round(startingCash * 0.10), startingCash), player.debt);
-      const actualRepay = Math.min(installment, Math.max(0, player.cash));
-      if (actualRepay > 0) {
-        player.cash -= actualRepay;
-        player.debt -= actualRepay;
-        window.gameAudio.playCashChime();
-        if (player.debt === 0) {
-          addGameLog(`🎉 تسویه کامل بدهی وام: ${player.name} تمام بدهی وام خود را تسویه کرد و مجاز به دریافت وام جدید شد!`, true);
-          showToast(`عبور از خط GO: بدهی وام به طور کامل تسویه شد!`, '🎉');
-        } else {
-          addGameLog(`💳 کسر قسط وام با عبور از GO: مبلغ ${formatMoney(actualRepay)} کسر شد. باقیمانده بدهی: ${formatMoney(player.debt)}`);
-          showToast(`عبور از خط GO: مبلغ ${formatMoney(actualRepay)} از قسط وام کسر شد. باقیمانده بدهی: ${formatMoney(player.debt)}`, '🏦');
-        }
+      const repay = Math.min(goReward, player.debt);
+      player.debt -= repay;
+      const cashGain = goReward - repay;
+      player.cash += cashGain;
+
+      if (player.debt === 0) {
+        addGameLog(`🎉 تسویه کامل بدهی وام بانک با پاداش GO: کل پاداش عبور از GO (${formatMoney(repay)}) مستقیماً توسط بانک بابت تسویه کامل وام ${player.name} کسر شد!${cashGain > 0 ? ` مازاد پاداش (${formatMoney(cashGain)}) به حساب بازیکن واریز گردید.` : ' (هیچ وجه نقدی به بازیکن پرداخت نشد)'}`, true);
+        showToast(`پاداش عبور از GO وام بانک را تسویه کرد!`, '🎉');
+      } else {
+        addGameLog(`🏦 کسر پاداش عبور از GO بابت بدهی وام بانک: کل مبلغ ${formatMoney(repay)} پاداش GO مستقیماً توسط بانک کسر شد و بازیکن وجه نقدی دریافت نکرد. باقیمانده بدهی به بانک: ${formatMoney(player.debt)}`);
+        showToast(`پاداش GO بابت بدهی وام بانک کسر شد (باقیمانده بدهی: ${formatMoney(player.debt)})`, '🏦');
       }
+    } else {
+      player.cash += goReward;
+      addGameLog(`🏁 ${player.name} از خط شروع (GO) عبور کرد و ${formatMoney(goReward)} پاداش گرفت.`);
     }
+
+    // Auto-settle debts to other players if cash was gained
+    settlePlayerDebts(player);
   }
 
   // ----------------------------------------------------
@@ -3467,6 +3521,8 @@ window.GAME_DATA = {
     player.cash += requestedAmount;
     player.debt = requestedAmount;
 
+    settlePlayerDebts(player);
+
     window.gameAudio.playCashChime();
     closeLoanModal();
 
@@ -3609,6 +3665,16 @@ window.GAME_DATA = {
     } else if (houses > 0) {
       rentInfoHtml += `<br><span class="text-emerald-300 font-bold mt-1 inline-block">🏠 دارای ${houses} خانه ساخته‌شده (کرایه افزایش یافته است)</span>`;
     }
+
+    if (player.cash < rentAmount) {
+      const cashAvail = Math.max(0, player.cash);
+      const shortage = rentAmount - cashAvail;
+      rentInfoHtml += `<br><div class="mt-2.5 p-2.5 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs text-right leading-relaxed">⚠️ <strong>کسری موجودی نقد:</strong> موجودی شما (${formatMoney(cashAvail)}) برای پرداخت کامل کافی نیست. ${cashAvail > 0 ? `مبلغ ${formatMoney(cashAvail)} نقد پرداخت می‌شود و ` : ''}مبلغ <strong>${formatMoney(shortage)}</strong> در «لیست بدهی به بازیکنان» به حساب ${owner.name} ثبت شده و با اولین دریافت وجه نقد به صورت خودکار تسویه می‌گردد.</div>`;
+      btnPayRent.textContent = 'ثبت و پرداخت کرایه (انتقال کسری به بدهی بازیکن)';
+    } else {
+      btnPayRent.textContent = 'پرداخت کرایه';
+    }
+
     const rentDescEl = modalRentPayment.querySelector('p');
     if (rentDescEl) rentDescEl.innerHTML = rentInfoHtml;
 
@@ -3621,21 +3687,38 @@ window.GAME_DATA = {
 
     modalRentPayment.classList.add('hidden');
 
+    if (!player.playerDebts) player.playerDebts = {};
+
     if (player.cash >= rentAmount) {
       player.cash -= rentAmount;
       owner.cash += rentAmount;
       window.gameAudio.playCashChime();
       showToast(`مبلغ ${formatMoney(rentAmount)} کرایه به ${owner.name} پرداخت شد.`, '💸');
       addGameLog(`💸 ${player.name} مبلغ ${formatMoney(rentAmount)} کرایه اقامت در ملک ${tile.name} را به ${owner.name} پرداخت کرد.`);
+      settlePlayerDebts(owner);
     } else {
-      // Need loan or bankruptcy
+      // User requirement:
+      // "اگر بازیکن شماره یک میره رو زمین بازیکن شماره ۲ و کرایه زمین بازیکن شماره ۲ ۲۰ هزار دلاره و بازیکن شماره یک پول نداره که این ۲۰ هزار دلار رو پرداخت کنه میره توی اون لیست لیست بدهی به بازیکنان و در اولین فرصت هر وقت ۲۰ هزار دلار داشت به صورت خودکار از حسابش ۲۰ هزار دلار کم میشه و به بازیکن شماره ۲ داده می‌شه"
+      const cashPaid = Math.max(0, player.cash);
+      const remainingDebt = rentAmount - cashPaid;
+      player.cash = 0;
+      if (cashPaid > 0) {
+        owner.cash += cashPaid;
+        settlePlayerDebts(owner);
+      }
+
+      player.playerDebts[owner.id] = (player.playerDebts[owner.id] || 0) + remainingDebt;
+
       window.gameAudio.playBuzzer();
-      showToast(`موجودی برای پرداخت کرایه کافی نیست! برای پرداخت از بانک وام بگیرید.`, '⚠️');
-      openLoanModal();
+      showToast(`${cashPaid > 0 ? `مبلغ ${formatMoney(cashPaid)} نقد پرداخت شد و ` : ''}مبلغ ${formatMoney(remainingDebt)} به بدهی به ${owner.name} افزوده شد و به صورت خودکار با اولین دریافت پول تسویه می‌شود.`, '🤝');
+      addGameLog(`🤝 ثبت بدهی کرایه: موجودی نقد ${player.name} برای پرداخت کرایه ${tile.name} کافی نبود؛ ${cashPaid > 0 ? `${formatMoney(cashPaid)} نقد پرداخت شد و ` : ''}مبلغ ${formatMoney(remainingDebt)} به لیست بدهی به ${owner.name} اضافه گردید (تسویه خودکار در اولین فرصت).`, true);
     }
 
     pendingRentData = null;
     updateActivePlayerDisplay();
+
+    if (networkMode === 'host') broadcastGameState();
+    else if (networkMode === 'client') sendClientAction('PAY_RENT');
   });
 
   // ----------------------------------------------------
@@ -3663,6 +3746,7 @@ window.GAME_DATA = {
       addGameLog(`📜 ${player.name} یک "کارت آزادی از زندان" دریافت کرد! (کل کارت‌ها: ${player.jailCards})`, true);
     } else if (card.type === 'money') {
       player.cash += card.amount;
+      if (card.amount > 0) settlePlayerDebts(player);
       addGameLog(`❓ رویداد چنس برای ${player.name}: ${card.title} (${card.amount >= 0 ? '+' : ''}${formatMoney(card.amount)})`);
     } else if (card.type === 'move_to_go') {
       player.position = 0;
@@ -3696,6 +3780,7 @@ window.GAME_DATA = {
     modalCardEvent.classList.remove('hidden');
 
     player.cash += card.amount;
+    if (card.amount > 0) settlePlayerDebts(player);
     addGameLog(`💰 رویداد کیسه شانس: ${player.name} مبلغ ${formatMoney(card.amount)} جایزه گرفت!`, true);
     updateActivePlayerDisplay();
   }
@@ -3709,6 +3794,7 @@ window.GAME_DATA = {
   // ----------------------------------------------------
   btnOpenBanker.addEventListener('click', () => {
     bankerPlayersContainer.innerHTML = '';
+    const activePlayer = getActivePlayer();
 
     players.forEach(p => {
       const card = document.createElement('div');
@@ -3719,7 +3805,7 @@ window.GAME_DATA = {
         if (!t) return '';
         const houseLabel = t.hasHotel ? ' [🏨 هتل]' : ((t.houses && t.houses > 0) ? ` [🏠×${t.houses}]` : '');
         const mortLabel = t.isMortgaged ? ' [🔒 مرهونه]' : '';
-        const canClick = (p.id === player.id);
+        const canClick = (activePlayer && p.id === activePlayer.id);
         const clickable = canClick ? 'cursor-pointer hover:scale-105 active:scale-95 transition shadow-md' : '';
         return `<span data-prop-id="${t.id}" class="prop-banker-badge ${clickable} px-2 py-0.5 rounded text-[11px] font-bold text-white shadow-sm inline-flex items-center gap-1" style="background-color: ${t.color};" title="${canClick ? 'برای رهن، فک رهن یا فروش کلیک کنید' : ''}">${t.faName}${houseLabel}${mortLabel} (${formatMoney(t.defaultPrice)})</span>`;
       }).join(' ');
@@ -3729,7 +3815,66 @@ window.GAME_DATA = {
         return sum + (t ? t.defaultPrice : 0);
       }, 0);
 
-      const netWorth = p.cash + totalPropValue - p.debt;
+      // User requirement: Player-to-player debts & receivables
+      const debtsToOthers = Object.entries(p.playerDebts || {}).filter(([_, amt]) => amt > 0);
+      const totalOwedToOthers = debtsToOthers.reduce((sum, [_, amt]) => sum + amt, 0);
+
+      const debtsFromOthers = players
+        .filter(other => other.id !== p.id && other.playerDebts && other.playerDebts[p.id] > 0)
+        .map(other => ({ debtor: other, amount: other.playerDebts[p.id] }));
+      const totalOwedByOthers = debtsFromOthers.reduce((sum, item) => sum + item.amount, 0);
+
+      const netWorth = p.cash + totalPropValue - p.debt - totalOwedToOthers + totalOwedByOthers;
+
+      let debtSectionHtml = '';
+      if (debtsToOthers.length > 0 || debtsFromOthers.length > 0) {
+        debtSectionHtml = `
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-xs space-y-2">
+            <div class="font-bold text-amber-300 flex items-center justify-between">
+              <span class="flex items-center gap-1.5"><span>🤝</span><span>وضعیت بدهی و طلب بین بازیکنان:</span></span>
+              <span class="text-[10px] text-slate-400 font-normal">تسویه خودکار با دریافت وجه نقد</span>
+            </div>
+        `;
+        if (debtsToOthers.length > 0) {
+          debtSectionHtml += `
+            <div>
+              <div class="text-[11px] text-rose-400 font-bold mb-1">🔴 بدهکار به سایر بازیکنان:</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${debtsToOthers.map(([cId, amt]) => {
+                  const creditor = players.find(x => x.id === Number(cId));
+                  return `<span class="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-500/50 text-rose-200 font-bold flex items-center gap-1.5 text-[11px]">
+                    <span>به ${creditor ? creditor.name : `بازیکن ${cId}`}:</span>
+                    <strong class="text-rose-300 dir-ltr">${formatMoney(amt)}</strong>
+                  </span>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+        if (debtsFromOthers.length > 0) {
+          debtSectionHtml += `
+            <div>
+              <div class="text-[11px] text-emerald-400 font-bold mb-1">🟢 طلبکار از سایر بازیکنان:</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${debtsFromOthers.map(item => {
+                  return `<span class="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-500/50 text-emerald-200 font-bold flex items-center gap-1.5 text-[11px]">
+                    <span>از ${item.debtor.name}:</span>
+                    <strong class="text-emerald-300 dir-ltr">${formatMoney(item.amount)}</strong>
+                  </span>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }
+        debtSectionHtml += `</div>`;
+      } else {
+        debtSectionHtml = `
+          <div class="bg-slate-950/50 p-2 rounded-lg border border-slate-800 text-[11px] text-slate-400 flex items-center gap-1.5">
+            <span class="text-emerald-400 font-bold">✓</span>
+            <span>فاقد بدهی یا طلب از سایر بازیکنان (حساب با رقبا کاملاً تسویه است).</span>
+          </div>
+        `;
+      }
 
       card.innerHTML = `
         <div class="flex items-center justify-between">
@@ -3750,7 +3895,7 @@ window.GAME_DATA = {
           </div>
         </div>
 
-        <div class="grid grid-cols-3 gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center text-xs">
           <div>
             <div class="text-slate-400">موجودی نقد:</div>
             <div class="font-bold text-emerald-400 dir-ltr">${formatMoney(p.cash)}</div>
@@ -3760,10 +3905,16 @@ window.GAME_DATA = {
             <div class="font-bold text-cyan-400 dir-ltr">${formatMoney(totalPropValue)}</div>
           </div>
           <div>
-            <div class="text-slate-400">بدهی وام:</div>
+            <div class="text-slate-400">بدهی وام بانک:</div>
             <div class="font-bold text-rose-400 dir-ltr">${formatMoney(p.debt)}</div>
           </div>
+          <div>
+            <div class="text-slate-400">بدهی به بازیکنان:</div>
+            <div class="font-bold ${totalOwedToOthers > 0 ? 'text-amber-400' : 'text-slate-400'} dir-ltr">${formatMoney(totalOwedToOthers)}</div>
+          </div>
         </div>
+
+        ${debtSectionHtml}
 
         <div>
           <div class="text-xs text-slate-400 mb-1">املاک تحت مالکیت (${p.properties.length} ملک):</div>
@@ -3777,7 +3928,7 @@ window.GAME_DATA = {
         badge.addEventListener('click', () => {
           const propId = parseInt(badge.dataset.propId, 10);
           const t = gameTiles.find(x => x.id === propId);
-          if (t && p.id === player.id) {
+          if (t && activePlayer && p.id === activePlayer.id) {
             modalBanker.classList.add('hidden');
             openPropertyManageModal(t);
           }
@@ -3872,6 +4023,7 @@ window.GAME_DATA = {
       color: colorObj.hex,
       cash: startingCash,
       debt: 0,
+      playerDebts: {},
       position: 0,
       properties: [],
       inJail: false,
@@ -4584,6 +4736,8 @@ window.GAME_DATA = {
     tile.mortgagedAmount = mortgagePayout;
     player.cash += mortgagePayout;
 
+    settlePlayerDebts(player);
+
     window.gameAudio.playCashChime();
     addGameLog(`🔒 ${player.name} ملک "${tile.name}" را با دریافت ${formatMoney(mortgagePayout)} (۶۰٪ قیمت) به بانک رهن داد.`, true);
     showToast(`ملک ${tile.name} رهن داده شد و مبلغ ${formatMoney(mortgagePayout)} به حسابتان افزوده شد.`, '🔒');
@@ -4653,6 +4807,8 @@ window.GAME_DATA = {
 
     player.properties = player.properties.filter(id => id !== tile.id);
     player.cash += payout;
+
+    settlePlayerDebts(player);
 
     window.gameAudio.playCashChime();
     addGameLog(`🏷️ ${player.name} ملک "${tile.name}" را با ۱۰٪ کسر فروخت و ${formatMoney(payout)} دریافت کرد.`, true);
@@ -4981,6 +5137,9 @@ window.GAME_DATA = {
     } else if (action === 'SELL') {
       const tile = gameTiles.find(t => t.id === payload.tileId);
       if (tile) executeSell(tile);
+    } else if (action === 'PAY_RENT') {
+      btnPayRent.click();
+      broadcastGameState();
     } else if (action === 'END_TURN') {
       btnEndTurn.click();
       broadcastGameState();
