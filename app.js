@@ -263,8 +263,9 @@
           <div class="relative">
             <span class="text-[10px] text-slate-400 font-bold block mb-1">🏛️ قیمت زمین:</span>
             <div class="relative">
-              <input type="number" data-prop-id="${prop.id}" value="${prop.defaultPrice}" min="1000" step="5000"
-                class="prop-price-input w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-emerald-400 font-bold text-xs text-left dir-ltr pl-6 focus:outline-none focus:border-emerald-500">
+              <input type="number" data-prop-id="${prop.id}" value="${prop.defaultPrice}" min="20000" max="450000" step="5000"
+                class="prop-price-input w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-emerald-400 font-bold text-xs text-left dir-ltr pl-6 focus:outline-none focus:border-emerald-500"
+                title="قیمت زمین باید بین ۲۰,۰۰۰$ تا ۴۵۰,۰۰۰$ باشد">
               <span class="absolute left-2 top-1.5 text-slate-500 font-semibold text-xs">$</span>
             </div>
           </div>
@@ -300,7 +301,9 @@
     propertyPricesList.querySelectorAll('.prop-price-input').forEach(input => {
       input.addEventListener('change', (e) => {
         const id = parseInt(e.target.dataset.propId, 10);
-        const newPrice = Math.max(1000, parseInt(e.target.value, 10) || 1000);
+        const rawVal = parseInt(e.target.value, 10);
+        const newPrice = Math.min(450000, Math.max(20000, isNaN(rawVal) ? 20000 : rawVal));
+        e.target.value = newPrice;
         const tile = gameTiles.find(t => t.id === id);
         if (tile) tile.defaultPrice = newPrice;
       });
@@ -537,6 +540,13 @@
   btnApplyAndStart.addEventListener('click', () => {
     // Read starting cash
     startingCash = Math.max(10000, parseInt(inputStartingCash.value, 10) || 1000000);
+
+    // Enforce property price range: $20,000 to $450,000
+    gameTiles.forEach(t => {
+      if (t.type === 'property') {
+        t.defaultPrice = Math.min(450000, Math.max(20000, t.defaultPrice || 20000));
+      }
+    });
 
     // Initialize all players with starting cash and reset state
     players.forEach(p => {
@@ -1784,7 +1794,7 @@
   btnDoublePrices.addEventListener('click', () => {
     gameTiles.forEach(t => {
       if (t.type === 'property') {
-        t.defaultPrice = Math.round(t.defaultPrice * 2);
+        t.defaultPrice = Math.min(450000, Math.max(20000, Math.round(t.defaultPrice * 2)));
         if (t.housePrice) t.housePrice = Math.round(t.housePrice * 2);
         if (t.hotelPrice) t.hotelPrice = Math.round(t.hotelPrice * 2);
       }
