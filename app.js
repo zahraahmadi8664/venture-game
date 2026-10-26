@@ -5,8 +5,8 @@
   // --- STATE ---
   let gameTiles = JSON.parse(JSON.stringify(window.GAME_DATA.DEFAULT_TILES));
   let players = [
-    { id: 1, name: "بازیکن شماره ۱", color: "#10b981", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailCards: 0 },
-    { id: 2, name: "بازیکن شماره ۲", color: "#3b82f6", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailCards: 0 }
+    { id: 1, name: "بازیکن شماره ۱", color: "#10b981", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailTurns: 0, jailCards: 0 },
+    { id: 2, name: "بازیکن شماره ۲", color: "#3b82f6", cash: 1000000, debt: 0, position: 0, properties: [], inJail: false, jailTurns: 0, jailCards: 0 }
   ];
   let startingCash = 1000000;
   let turnOrder = [1, 2]; // Player IDs in turn order
@@ -715,6 +715,23 @@
     // Highlight on board
     highlightTile(player.position);
 
+    // If player is serving jail time, lock dice and instruct to end turn
+    if (player.inJail && player.jailTurns > 0) {
+      diceRolled = true;
+      btnRollDice.disabled = true;
+      btnRollDice.classList.add('opacity-50', 'pointer-events-none');
+      btnEndTurn.disabled = false;
+      btnEndTurn.classList.remove('opacity-50', 'pointer-events-none');
+
+      if (turnStatusBanner) {
+        turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg border-rose-500/50 bg-rose-950/50 text-rose-200';
+        if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🔒';
+        if (turnStatusBannerText) {
+          turnStatusBannerText.innerHTML = `<strong>${player.name} در زندان است (${player.jailTurns} دور باقیمانده)!</strong> این دور نمی‌توانید تاس بیندازید. دکمه «پایان نوبت» را بزنید.`;
+        }
+      }
+    }
+
     // Reset button states
     btnRollDice.disabled = diceRolled;
     btnRollDice.classList.toggle('opacity-50', diceRolled);
@@ -766,8 +783,25 @@
         const offsetX = (idx % 2 === 0 ? -1 : 1) * (idx > 0 ? 1.2 : 0);
         const offsetY = (idx > 1 ? 1.2 : -0.5);
 
-        token.style.left = `calc(${tile.x}% + ${offsetX * 8}px)`;
-        token.style.top = `calc(${tile.y}% + ${offsetY * 8}px)`;
+        if (p.position === 10 && p.inJail) {
+          // Inside the jail cell (hands behind bars)
+          const jailX = 90.2;
+          const jailY = 9.8;
+          token.style.left = `calc(${jailX}% + ${offsetX * 7}px)`;
+          token.style.top = `calc(${jailY}% + ${offsetY * 7}px)`;
+          token.title = `${p.name} (درون سلول زندان - ${p.jailTurns || 2} دور باقیمانده)`;
+          token.classList.add('token-in-jail');
+        } else if (p.position === 10 && !p.inJail) {
+          // Just Visiting strip
+          const visitX = 95.5;
+          const visitY = 4.2;
+          token.style.left = `calc(${visitX}% + ${offsetX * 7}px)`;
+          token.style.top = `calc(${visitY}% + ${offsetY * 7}px)`;
+          token.title = `${p.name} (در حال عبور / ملاقات زندان)`;
+        } else {
+          token.style.left = `calc(${tile.x}% + ${offsetX * 8}px)`;
+          token.style.top = `calc(${tile.y}% + ${offsetY * 8}px)`;
+        }
 
         // Clicking token triggers tile interaction for active player
         token.addEventListener('click', (e) => {
@@ -834,6 +868,7 @@
             <div class="font-bold text-slate-200 flex items-center gap-1">
               <span>${p.name}</span>
               ${isActive ? '<span class="text-emerald-400 font-extrabold text-[10px]">● نوبت</span>' : ''}
+              ${p.inJail && p.jailTurns > 0 ? `<span class="text-rose-400 font-bold text-[10px] bg-rose-950/60 px-1.5 py-0.5 rounded border border-rose-500/40" title="در زندان">🔒 حبس (${p.jailTurns})</span>` : ''}
               ${p.jailCards > 0 ? `<span class="text-amber-400 font-bold text-[10px]" title="دارای کارت آزادی">📜×${p.jailCards}</span>` : ''}
             </div>
             <div class="text-[10px] text-slate-400">املاک: ${p.properties.length} عدد ${p.debt > 0 ? `| وام: ${formatMoney(p.debt)}` : ''}</div>
@@ -1110,12 +1145,18 @@
     }
 
     window.gameAudio.playBuzzer();
-    showToast(`${player.name} به زندان منتقل شد!`, '🚨');
-    addGameLog(`🚨 ${player.name} به زندان هدایت شد.`, true);
-    player.position = 10; // Just visiting / Jail tile
+    player.position = 10; // Tile 10: Just Visiting / Jail cell
     player.inJail = true;
+    player.jailTurns = 2; // 2 rounds penalty!
+    diceRolled = true;
+    btnRollDice.disabled = true;
+    btnEndTurn.disabled = false;
+    showToast(`🚨 ${player.name} به زندان افتاد و تا ۲ دور نمی‌تواند بازی کند!`, '🚨');
+    addGameLog(`🚨 ${player.name} به سلول زندان منتقل شد و برای ۲ دور از پرتاب تاس محروم است.`, true);
     renderBoardTokens();
     updateActivePlayerDisplay();
+
+    if (networkMode === 'host') broadcastGameState();
   }
 
   // ----------------------------------------------------
@@ -1725,6 +1766,21 @@
       sendClientAction('END_TURN');
       diceRolled = false;
       return;
+    }
+
+    // Check if current active player was serving jail turn
+    const curPlayer = getActivePlayer();
+    if (curPlayer && curPlayer.inJail && curPlayer.jailTurns > 0) {
+      curPlayer.jailTurns--;
+      if (curPlayer.jailTurns <= 0) {
+        curPlayer.inJail = false;
+        curPlayer.jailTurns = 0;
+        addGameLog(`🔓 دوران ۲ دور حبس ${curPlayer.name} به پایان رسید و در نوبت بعدی می‌تواند آزادانه بازی کند!`, true);
+        showToast(`دوران حبس ${curPlayer.name} تمام شد و از زندان آزاد گردید!`, '🔓');
+      } else {
+        addGameLog(`🔒 ${curPlayer.name} یک دور حبس را گذراند (${curPlayer.jailTurns} دور دیگر باقیمانده).`);
+        showToast(`${curPlayer.name} یک دور حبس را گذراند (${curPlayer.jailTurns} دور دیگر باقیمانده).`, '⏳');
+      }
     }
 
     // Advance to next player
