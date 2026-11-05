@@ -127,6 +127,17 @@ body {
   100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
 
+/* Locked / Disabled UI Controls for Non-Active Players */
+.is-locked,
+.btn-locked,
+[disabled].is-locked {
+  opacity: 0.35 !important;
+  filter: grayscale(1) contrast(0.85) !important;
+  pointer-events: none !important;
+  cursor: not-allowed !important;
+  user-select: none !important;
+}
+
 /* Modals Overlay */
 .modal-overlay.hidden {
   display: none !important;

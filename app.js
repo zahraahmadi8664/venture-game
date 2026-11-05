@@ -162,6 +162,10 @@
   const allPlayersCount = document.getElementById('allPlayersCount');
   const gameLogList = document.getElementById('gameLogList');
   let gameLogs = [];
+  const btnOpenGameLog = document.getElementById('btnOpenGameLog');
+  const modalGameLog = document.getElementById('modalGameLog');
+  const btnCloseGameLog = document.getElementById('btnCloseGameLog');
+  const btnCloseGameLogFooter = document.getElementById('btnCloseGameLogFooter');
   const btnToggleAudio = document.getElementById('btnToggleAudio');
   const audioIcon = document.getElementById('audioIcon');
   const btnReturnSetup = document.getElementById('btnReturnSetup');
@@ -306,21 +310,48 @@
   function addGameLog(message, highlight = false) {
     const time = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const row = document.createElement('div');
-    row.className = highlight ? 'text-amber-400 font-bold border-r-2 border-amber-400 pr-2' : 'text-slate-300';
-    row.innerHTML = `<span class="text-slate-500 text-[10px] ml-1">[${time}]</span> ${message}`;
+    row.className = highlight ? 'text-amber-400 font-bold border-r-2 border-amber-400 pr-2 py-1 bg-amber-500/10 rounded-r' : 'text-slate-300 py-1';
+    row.innerHTML = `<span class="text-slate-500 text-[10px] ml-1.5 font-mono">[${time}]</span> ${message}`;
     if (gameLogList) gameLogList.insertBefore(row, gameLogList.firstChild);
     gameLogs.push({ time, message, highlight });
-    if (gameLogs.length > 50) gameLogs.shift();
+    if (gameLogs.length > 60) gameLogs.shift();
   }
 
   function renderLogs() {
     if (!gameLogList) return;
     gameLogList.innerHTML = '';
-    gameLogs.slice(-30).forEach(log => {
+    if (!gameLogs || gameLogs.length === 0) {
+      gameLogList.innerHTML = '<div class="text-slate-500 text-center py-6">پایانه خودپرداز آماده است. تراکنش‌ها ثبت خواهند شد.</div>';
+      return;
+    }
+    [...gameLogs].reverse().forEach(log => {
       const row = document.createElement('div');
-      row.className = log.highlight ? 'text-amber-400 font-bold border-r-2 border-amber-400 pr-2' : 'text-slate-300';
-      row.innerHTML = `<span class="text-slate-500 text-[10px] ml-1">[${log.time}]</span> ${log.message}`;
+      row.className = log.highlight ? 'text-amber-400 font-bold border-r-2 border-amber-400 pr-2 py-1 bg-amber-500/10 rounded-r' : 'text-slate-300 py-1';
+      row.innerHTML = `<span class="text-slate-500 text-[10px] ml-1.5 font-mono">[${log.time}]</span> ${log.message}`;
       gameLogList.appendChild(row);
+    });
+  }
+
+  // Activity Log Modal Controls
+  if (btnOpenGameLog && modalGameLog) {
+    btnOpenGameLog.addEventListener('click', () => {
+      renderLogs();
+      modalGameLog.classList.remove('hidden');
+    });
+  }
+  if (btnCloseGameLog && modalGameLog) {
+    btnCloseGameLog.addEventListener('click', () => {
+      modalGameLog.classList.add('hidden');
+    });
+  }
+  if (btnCloseGameLogFooter && modalGameLog) {
+    btnCloseGameLogFooter.addEventListener('click', () => {
+      modalGameLog.classList.add('hidden');
+    });
+  }
+  if (modalGameLog) {
+    modalGameLog.addEventListener('click', (e) => {
+      if (e.target === modalGameLog) modalGameLog.classList.add('hidden');
     });
   }
 
@@ -732,19 +763,29 @@
   }
 
   function switchActivePlayer(playerId) {
+    if (networkMode !== 'offline' && !isMyTurnToAct()) {
+      showToast('فقط بازیکنی که نوبتش است می‌تواند نوبت را به نفر بعد تحویل دهد.', '⏳');
+      return;
+    }
     const targetIndex = turnOrder.indexOf(playerId);
     if (targetIndex !== -1) {
+      if (currentTurnIndex === targetIndex) return;
+
+      const prevActive = getActivePlayer();
       currentTurnIndex = targetIndex;
+      diceRolled = false;
       const newActive = getActivePlayer();
+
       window.gameAudio.playCashChime();
-      showToast(`حساب «${newActive.name}» در خودپرداز فعال شد.`, '🏧');
-      addGameLog(`🏧 کارت ${newActive.name} وارد خودپرداز شد.`);
+      showToast(`نوبت به «${newActive.name}» تحویل داده شد.`, '⏭️');
+      addGameLog(`⏭️ نوبت بازی از ${prevActive.name} به ${newActive.name} تحویل داده شد.`, true);
+
       updateActivePlayerDisplay();
 
       if (networkMode === 'host') {
-        broadcastGameState();
+        broadcastGameState({ type: 'SWITCH_PLAYER', targetPlayerId: playerId });
       } else if (networkMode === 'client') {
-        sendClientAction('SWITCH_PLAYER', { playerId });
+        sendClientAction('SWITCH_PLAYER', { targetPlayerId: playerId });
       }
     }
   }
@@ -820,6 +861,7 @@
     // Render accounts carousel and properties marketplace
     renderMiniPlayers();
     renderPropertiesMarket();
+    updateTurnControlsUI();
   }
 
   // Render mini players overview / ATM cards
@@ -827,14 +869,43 @@
     if (!miniPlayersList) return;
     miniPlayersList.innerHTML = '';
     const activePlayer = getActivePlayer();
+    const canPassTurn = isMyTurnToAct();
 
     players.forEach(p => {
       const isActive = p.id === activePlayer.id;
+      const isMe = (networkMode !== 'offline' && p.id === myPlayerId);
       const card = document.createElement('div');
-      card.className = `mini-account-pill shrink-0 p-2 sm:p-2.5 rounded-xl border text-xs cursor-pointer select-none transition-all flex items-center gap-2.5 ${
-        isActive ? 'active bg-slate-800 border-2 border-emerald-400 shadow-lg shadow-emerald-500/20' : 'bg-slate-900/80 border-slate-700/80 hover:bg-slate-800/80 text-slate-300'
-      }`;
+
+      let borderClass = 'bg-slate-900/80 border-slate-700/80 text-slate-300';
+      let cursorClass = 'cursor-pointer';
+
+      if (isActive) {
+        borderClass = 'active bg-slate-800 border-2 border-emerald-400 shadow-lg shadow-emerald-500/20';
+        cursorClass = 'cursor-default ring-1 ring-emerald-400/50';
+      } else if (networkMode !== 'offline') {
+        if (canPassTurn) {
+          borderClass = 'bg-slate-900/90 border-indigo-500/50 hover:border-amber-400 hover:bg-slate-800 text-slate-200';
+          cursorClass = 'cursor-pointer hover:scale-[1.02] shadow-sm';
+        } else {
+          borderClass = 'bg-slate-950/70 border-slate-800/80 text-slate-500 opacity-60';
+          cursorClass = 'cursor-not-allowed';
+        }
+      } else {
+        borderClass = 'bg-slate-900/80 border-slate-700/80 hover:bg-slate-800/80 text-slate-300';
+        cursorClass = 'cursor-pointer';
+      }
+
+      card.className = `mini-account-pill shrink-0 p-2 sm:p-2.5 rounded-xl border text-xs select-none transition-all flex items-center gap-2.5 ${borderClass} ${cursorClass}`;
       card.style.color = p.color;
+
+      let subBadge = '';
+      if (isActive) {
+        subBadge = '<span class="text-[9px] bg-emerald-500 text-slate-950 font-black px-1.5 py-0.5 rounded-full">🎲 نوبت فعال</span>';
+      } else if (networkMode !== 'offline' && canPassTurn) {
+        subBadge = '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-1.5 py-0.5 rounded-full animate-pulse">کلیک جهت تحویل نوبت ⏭️</span>';
+      }
+
+      let youBadge = isMe ? '<span class="text-[9px] bg-indigo-600 text-white font-bold px-1 rounded ml-1">شما</span>' : '';
 
       card.innerHTML = `
         <div class="w-8 h-8 rounded-lg flex items-center justify-center font-black text-white text-xs shadow-inner" style="background-color: ${p.color};">
@@ -843,7 +914,8 @@
         <div class="text-right">
           <div class="font-black text-white text-xs flex items-center gap-1">
             <span>${p.name}</span>
-            ${isActive ? '<span class="text-[9px] bg-emerald-500 text-slate-950 font-black px-1.5 py-0.2 rounded-full">کارت فعال</span>' : ''}
+            ${youBadge}
+            ${subBadge}
           </div>
           <div class="font-mono font-bold text-emerald-400 text-xs dir-ltr">${formatMoney(p.cash)}</div>
           ${p.debt > 0 ? `<div class="text-[10px] text-rose-400 font-bold dir-ltr">وام: -${formatMoney(p.debt)}</div>` : ''}
@@ -851,6 +923,11 @@
       `;
 
       card.addEventListener('click', () => {
+        if (isActive) return;
+        if (networkMode !== 'offline' && !isMyTurnToAct()) {
+          showToast(`نوبت «${activePlayer.name}» است. فقط ایشان می‌توانند نوبت را به نفر بعد تحویل دهند.`, '⏳');
+          return;
+        }
         switchActivePlayer(p.id);
       });
 
@@ -3138,6 +3215,9 @@
     const activePlayer = getActivePlayer();
     if (!activePlayer) return;
 
+    const atmActionButtons = document.querySelectorAll('.atm-action-btn');
+    const propertyActionButtons = document.querySelectorAll('.btn-card-action-buy, .btn-card-action-manage, .btn-card-action-rent');
+
     if (networkMode === 'offline') {
       if (gameNetworkStatusText) gameNetworkStatusText.textContent = '📱 حالت بازی آفلاین (تک‌گوشی)';
       if (gameMyPlayerBadge) gameMyPlayerBadge.classList.add('hidden');
@@ -3146,9 +3226,27 @@
         if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🎲';
         if (turnStatusBannerText) turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است! روی صفحه یا دکمه پرتاب تاس کلیک کنید.`;
       }
-      if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50');
-      if (btnRollDice) btnRollDice.classList.remove('pointer-events-none');
-      btnEndTurn.classList.remove('pointer-events-none');
+      if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+      if (btnRollDice) {
+        btnRollDice.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+        btnRollDice.disabled = false;
+      }
+      if (btnEndTurn) {
+        btnEndTurn.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+        btnEndTurn.disabled = false;
+      }
+      if (btnManualLoan) {
+        btnManualLoan.classList.remove('is-locked');
+        btnManualLoan.removeAttribute('disabled');
+      }
+      atmActionButtons.forEach(btn => {
+        btn.classList.remove('is-locked');
+        btn.removeAttribute('disabled');
+      });
+      propertyActionButtons.forEach(btn => {
+        btn.classList.remove('is-locked');
+        btn.removeAttribute('disabled');
+      });
       return;
     }
 
@@ -3178,34 +3276,102 @@
       if (turnStatusBanner) {
         turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-active';
         if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🎲';
-        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `<span class="animate-pulse">🟢</span> <strong>نوبت شماست (${activePlayer.name})!</strong> روی صفحه یا دکمه پرتاب تاس کلیک کنید.`;
+        if (turnStatusBannerText) {
+          turnStatusBannerText.innerHTML = `<span class="animate-pulse">🟢</span> <strong>نوبت شماست (${activePlayer.name})!</strong> تمام گزینه‌ها فعال هستند. پس از اتمام نوبت، روی اسم نفر بعدی کلیک کنید.`;
+        }
       }
+
+      // Unlock manual loan button in header
+      if (btnManualLoan) {
+        btnManualLoan.classList.remove('is-locked');
+        btnManualLoan.removeAttribute('disabled');
+      }
+
+      // Unlock all ATM action buttons
+      atmActionButtons.forEach(btn => {
+        btn.classList.remove('is-locked');
+        btn.removeAttribute('disabled');
+      });
+
+      // Unlock all property market action buttons
+      propertyActionButtons.forEach(btn => {
+        btn.classList.remove('is-locked');
+        btn.removeAttribute('disabled');
+      });
+
       if (!diceRolled) {
-        if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50');
-        if (btnRollDice) btnRollDice.disabled = false;
-        if (btnRollDice) btnRollDice.classList.remove('opacity-50', 'pointer-events-none');
-        btnEndTurn.disabled = true;
+        if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+        if (btnRollDice) {
+          btnRollDice.disabled = false;
+          btnRollDice.classList.remove('opacity-50', 'pointer-events-none', 'is-locked');
+        }
+        if (btnEndTurn) {
+          btnEndTurn.disabled = true;
+          btnEndTurn.classList.add('opacity-50', 'pointer-events-none');
+        }
       } else {
         if (diceArea) diceArea.classList.add('pointer-events-none', 'opacity-50');
-        if (btnRollDice) btnRollDice.disabled = true;
-        btnEndTurn.disabled = false;
-        btnEndTurn.classList.remove('pointer-events-none', 'opacity-50');
+        if (btnRollDice) {
+          btnRollDice.disabled = true;
+          btnRollDice.classList.add('opacity-50', 'pointer-events-none');
+        }
+        if (btnEndTurn) {
+          btnEndTurn.disabled = false;
+          btnEndTurn.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+        }
       }
     } else {
+      // Not my turn: gray out everything!
       if (turnStatusBanner) {
         turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-waiting';
         if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '⏳';
-        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است... لطفاً صبر کنید تا نوبت خودتان شود.`;
+        if (turnStatusBannerText) {
+          turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است... تمامی دکمه‌ها غیرفعال (گری‌اوت) هستند تا نوبت به شما برسد.`;
+        }
       }
-      if (diceArea) diceArea.classList.add('pointer-events-none', 'opacity-50');
-      if (btnRollDice) btnRollDice.disabled = true;
-      if (btnRollDice) btnRollDice.classList.add('opacity-50', 'pointer-events-none');
-      btnEndTurn.disabled = true;
-      btnEndTurn.classList.add('opacity-50', 'pointer-events-none');
 
+      // Lock Dice & Turn
+      if (diceArea) diceArea.classList.add('pointer-events-none', 'opacity-50', 'is-locked');
+      if (btnRollDice) {
+        btnRollDice.disabled = true;
+        btnRollDice.classList.add('opacity-50', 'pointer-events-none', 'is-locked');
+      }
+      if (btnEndTurn) {
+        btnEndTurn.disabled = true;
+        btnEndTurn.classList.add('opacity-50', 'pointer-events-none', 'is-locked');
+      }
+
+      // Lock Manual Loan button in header
+      if (btnManualLoan) {
+        btnManualLoan.classList.add('is-locked');
+        btnManualLoan.setAttribute('disabled', 'true');
+      }
+
+      // Lock all ATM action buttons
+      atmActionButtons.forEach(btn => {
+        btn.classList.add('is-locked');
+        btn.setAttribute('disabled', 'true');
+      });
+
+      // Lock all property market action buttons
+      propertyActionButtons.forEach(btn => {
+        btn.classList.add('is-locked');
+        btn.setAttribute('disabled', 'true');
+      });
+
+      // Close open action modals
       if (modalLandPurchase) modalLandPurchase.classList.add('hidden');
       if (modalPropertyManage) modalPropertyManage.classList.add('hidden');
       if (modalSellProperty) modalSellProperty.classList.add('hidden');
+      if (modalLoanInput) modalLoanInput.classList.add('hidden');
+      if (modalAtmDeposit) modalAtmDeposit.classList.add('hidden');
+      if (modalAtmWithdraw) modalAtmWithdraw.classList.add('hidden');
+      if (modalAtmTransfer) modalAtmTransfer.classList.add('hidden');
+      if (modalBuyHouses) modalBuyHouses.classList.add('hidden');
+      if (modalBuyHotel) modalBuyHotel.classList.add('hidden');
+      if (modalConfirmHotel) modalConfirmHotel.classList.add('hidden');
+      if (modalNoMoney) modalNoMoney.classList.add('hidden');
+      if (modalCardEvent) modalCardEvent.classList.add('hidden');
     }
   }
 
@@ -3437,8 +3603,23 @@
 
   function handleClientActionOnHost(action, pId, payload) {
     payload = payload || {};
+    const activePlayer = getActivePlayer();
+
+    // Verify turn permission for turn-bound actions
+    const turnRestrictedActions = [
+      'PASS_GO', 'ATM_DEPOSIT', 'ATM_WITHDRAW', 'ATM_TRANSFER',
+      'SWITCH_PLAYER', 'BUY_LAND', 'BUY_HOUSES', 'BUY_HOTEL',
+      'TAKE_LOAN', 'REPAY_LOAN', 'PASS_LAND', 'MORTGAGE',
+      'UNMORTGAGE', 'SELL', 'END_TURN'
+    ];
+
+    if (turnRestrictedActions.includes(action) && pId !== activePlayer.id) {
+      console.warn(`Action ${action} rejected: player ${pId} is not active player (${activePlayer.id})`);
+      return;
+    }
+
     const senderId = payload.playerId || payload.buyerId || payload.payerId || pId;
-    const actingPlayer = players.find(p => p.id === senderId) || getActivePlayer();
+    const actingPlayer = players.find(p => p.id === senderId) || activePlayer;
     if (!actingPlayer) return;
 
     if (action === 'PASS_GO') {
@@ -3474,11 +3655,19 @@
         broadcastGameState();
       }
     } else if (action === 'SWITCH_PLAYER') {
-      const targetIndex = turnOrder.indexOf(payload.playerId);
-      if (targetIndex !== -1) {
-        currentTurnIndex = targetIndex;
-        updateActivePlayerDisplay();
-        broadcastGameState();
+      const activeP = getActivePlayer();
+      if (pId === activeP.id) {
+        const targetId = payload.targetPlayerId || payload.playerId;
+        const targetIndex = turnOrder.indexOf(targetId);
+        if (targetIndex !== -1 && targetIndex !== currentTurnIndex) {
+          const prevName = activeP.name;
+          currentTurnIndex = targetIndex;
+          diceRolled = false;
+          const nextPlayer = getActivePlayer();
+          addGameLog(`⏭️ نوبت بازی توسط ${prevName} به ${nextPlayer.name} واگذار شد.`, true);
+          updateActivePlayerDisplay();
+          broadcastGameState({ type: 'SWITCH_PLAYER', targetPlayerId: targetId });
+        }
       }
     } else if (action === 'BUY_LAND') {
       const tile = gameTiles.find(t => t.id === payload.tileId);

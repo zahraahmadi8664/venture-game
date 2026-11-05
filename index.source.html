@@ -359,6 +359,10 @@
             <span>💳</span>
             <span class="hidden sm:inline">وام بانکی</span>
           </button>
+          <button id="btnOpenGameLog" type="button" class="p-2 sm:px-3 sm:py-2 bg-slate-800/80 hover:bg-slate-700/80 rounded-xl border border-slate-600/40 text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm" title="گردش حساب و گزارش وقایع">
+            <span>🧾</span>
+            <span class="hidden sm:inline">گردش حساب</span>
+          </button>
           <button id="btnToggleAudio" type="button" class="p-2 bg-black/40 hover:bg-black/60 rounded-xl border border-white/20 text-white text-sm transition" title="قطع/وصل صدا">
             <span id="audioIcon">🔊</span>
           </button>
@@ -579,20 +583,6 @@
               </div>
             </button>
 
-          </div>
-        </section>
-
-        <!-- Live Activity Log (رسید تراکنش‌های زنده خودپرداز) -->
-        <section class="glass-panel rounded-2xl p-4 border border-slate-800 shadow-xl">
-          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center justify-between">
-            <span class="flex items-center gap-1.5">
-              <span>🧾</span>
-              <span>گردش حساب و رسید تراکنش‌ها (Mini Statement)</span>
-            </span>
-            <span class="text-[10px] text-slate-500">زنده</span>
-          </h3>
-          <div id="gameLogList" class="space-y-1.5 max-h-52 overflow-y-auto text-xs text-slate-300 font-mono pr-1">
-            <div class="text-slate-500 text-center py-3">پایانه خودپرداز آماده است. تراکنش‌ها ثبت خواهند شد.</div>
           </div>
         </section>
 
@@ -1240,6 +1230,37 @@
         <button id="btnCancelTransfer" type="button"
           class="py-3 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-sm transition cursor-pointer">
           انصراف
+        </button>
+      </div>
+    </div>
+  <!-- MODAL: گردش حساب و گزارش وقایع بازی (Mini Statement) -->
+  <div id="modalGameLog" class="modal-overlay hidden">
+    <div class="glass-panel max-w-lg w-full rounded-2xl border border-slate-700 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden bg-slate-900/95">
+      <!-- Modal Header -->
+      <div class="p-4 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-lg">🧾</div>
+          <div>
+            <h3 class="text-sm font-black text-white">گردش حساب و گزارش وقایع بازی</h3>
+            <span class="text-[11px] text-slate-400">ریز تراکنش‌ها، پرداخت‌ها و اقدامات لحظه‌ای بازیکنان</span>
+          </div>
+        </div>
+        <button id="btnCloseGameLog" type="button" class="text-slate-400 hover:text-white text-xl p-1.5 rounded-lg hover:bg-slate-800 transition">✕</button>
+      </div>
+
+      <!-- Modal Body (Logs list) -->
+      <div id="gameLogList" class="p-4 space-y-2 overflow-y-auto text-xs font-mono max-h-[60vh] bg-slate-950/60 divide-y divide-slate-800/40">
+        <div class="text-slate-500 text-center py-6">پایانه خودپرداز آماده است. تراکنش‌ها ثبت خواهند شد.</div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="p-3 bg-slate-950/80 border-t border-slate-800 flex items-center justify-between">
+        <span class="text-[11px] text-slate-500 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>ثبت زنده تمامی وقایع خودپرداز</span>
+        </span>
+        <button id="btnCloseGameLogFooter" type="button" class="py-1.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition">
+          بستن
         </button>
       </div>
     </div>
