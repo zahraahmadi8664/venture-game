@@ -690,6 +690,20 @@
     gameStarted = true;
     diceRolled = false;
 
+    if (networkMode === 'host') {
+      myPlayerId = Number(myPlayerId || turnOrder[0] || 1);
+      try {
+        sessionStorage.setItem('venture_my_player_id', String(myPlayerId));
+        localStorage.setItem('venture_my_player_id', String(myPlayerId));
+      } catch(e){}
+    } else if (networkMode === 'offline') {
+      myPlayerId = null;
+      try {
+        sessionStorage.removeItem('venture_my_player_id');
+        localStorage.removeItem('venture_my_player_id');
+      } catch(e){}
+    }
+
     // Transition view
     setupView.classList.add('hidden');
     gameView.classList.remove('hidden');
@@ -762,12 +776,26 @@
     return Math.max(0, total);
   }
 
+  function setDevicePlayerIdentity(playerId) {
+    const p = players.find(x => Number(x.id) === Number(playerId));
+    if (!p) return;
+    myPlayerId = Number(playerId);
+    try {
+      sessionStorage.setItem('venture_my_player_id', String(myPlayerId));
+      localStorage.setItem('venture_my_player_id', String(myPlayerId));
+    } catch(e){}
+    showToast(`این دستگاه با موفقیت با حساب «${p.name}» هماهنگ شد!`, '📱');
+    updateActivePlayerDisplay();
+    updateTurnControlsUI();
+  }
+
   function switchActivePlayer(playerId) {
     if (networkMode !== 'offline' && !isMyTurnToAct()) {
       showToast('فقط بازیکنی که نوبتش است می‌تواند نوبت را به نفر بعد تحویل دهد.', '⏳');
       return;
     }
-    const targetIndex = turnOrder.indexOf(playerId);
+    const targetId = Number(playerId);
+    const targetIndex = turnOrder.map(Number).indexOf(targetId);
     if (targetIndex !== -1) {
       if (currentTurnIndex === targetIndex) return;
 
@@ -783,9 +811,9 @@
       updateActivePlayerDisplay();
 
       if (networkMode === 'host') {
-        broadcastGameState({ type: 'SWITCH_PLAYER', targetPlayerId: playerId });
+        broadcastGameState({ type: 'SWITCH_PLAYER', targetPlayerId: targetId });
       } else if (networkMode === 'client') {
-        sendClientAction('SWITCH_PLAYER', { targetPlayerId: playerId });
+        sendClientAction('SWITCH_PLAYER', { targetPlayerId: targetId });
       }
     }
   }
@@ -870,10 +898,11 @@
     miniPlayersList.innerHTML = '';
     const activePlayer = getActivePlayer();
     const canPassTurn = isMyTurnToAct();
+    const resolvedMyId = myPlayerId !== null && myPlayerId !== undefined ? Number(myPlayerId) : (networkMode === 'host' ? Number(turnOrder[0] || 1) : null);
 
     players.forEach(p => {
-      const isActive = p.id === activePlayer.id;
-      const isMe = (networkMode !== 'offline' && p.id === myPlayerId);
+      const isActive = Number(p.id) === Number(activePlayer.id);
+      const isMe = (networkMode !== 'offline' && resolvedMyId !== null && Number(p.id) === resolvedMyId);
       const card = document.createElement('div');
 
       let borderClass = 'bg-slate-900/80 border-slate-700/80 text-slate-300';
@@ -881,14 +910,14 @@
 
       if (isActive) {
         borderClass = 'active bg-slate-800 border-2 border-emerald-400 shadow-lg shadow-emerald-500/20';
-        cursorClass = 'cursor-default ring-1 ring-emerald-400/50';
+        cursorClass = canPassTurn ? 'cursor-default ring-1 ring-emerald-400/50' : 'cursor-pointer ring-2 ring-amber-400 hover:scale-[1.02]';
       } else if (networkMode !== 'offline') {
         if (canPassTurn) {
           borderClass = 'bg-slate-900/90 border-indigo-500/50 hover:border-amber-400 hover:bg-slate-800 text-slate-200';
           cursorClass = 'cursor-pointer hover:scale-[1.02] shadow-sm';
         } else {
           borderClass = 'bg-slate-950/70 border-slate-800/80 text-slate-500 opacity-60';
-          cursorClass = 'cursor-not-allowed';
+          cursorClass = 'cursor-pointer';
         }
       } else {
         borderClass = 'bg-slate-900/80 border-slate-700/80 hover:bg-slate-800/80 text-slate-300';
@@ -900,7 +929,11 @@
 
       let subBadge = '';
       if (isActive) {
-        subBadge = '<span class="text-[9px] bg-emerald-500 text-slate-950 font-black px-1.5 py-0.5 rounded-full">🎲 نوبت فعال</span>';
+        if (canPassTurn) {
+          subBadge = '<span class="text-[9px] bg-emerald-500 text-slate-950 font-black px-1.5 py-0.5 rounded-full">🎲 نوبت فعال</span>';
+        } else {
+          subBadge = '<span class="text-[9px] bg-amber-400 text-slate-950 font-black px-1.5 py-0.5 rounded-full cursor-pointer animate-pulse" title="اگر شما این بازیکن هستید کلیک کنید تا قفل باز شود">کلیک جهت فعال‌سازی حساب 👈</span>';
+        }
       } else if (networkMode !== 'offline' && canPassTurn) {
         subBadge = '<span class="text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold px-1.5 py-0.5 rounded-full animate-pulse">کلیک جهت تحویل نوبت ⏭️</span>';
       }
@@ -923,11 +956,18 @@
       `;
 
       card.addEventListener('click', () => {
-        if (isActive) return;
-        if (networkMode !== 'offline' && !isMyTurnToAct()) {
-          showToast(`نوبت «${activePlayer.name}» است. فقط ایشان می‌توانند نوبت را به نفر بعد تحویل دهند.`, '⏳');
+        if (isActive) {
+          if (!canPassTurn) {
+            setDevicePlayerIdentity(p.id);
+          }
           return;
         }
+
+        if (networkMode !== 'offline' && !isMyTurnToAct()) {
+          showToast(`نوبت «${activePlayer.name}» است. فقط ایشان می‌توانند نوبت را به نفر بعد تحویل دهند. (اگر شما ${activePlayer.name} هستید روی کارت ایشان کلیک کنید)`, '⏳');
+          return;
+        }
+
         switchActivePlayer(p.id);
       });
 
@@ -3125,16 +3165,50 @@
   }
 
   function isMyTurnToAct() {
+    // 1. In offline mode (single phone pass-and-play), always allow actions
     if (networkMode === 'offline') return true;
-    const activePlayer = getActivePlayer();
-    if (!activePlayer) return false;
 
-    if (networkMode === 'host') {
-      return (myPlayerId === activePlayer.id);
-    } else if (networkMode === 'client') {
-      return (myPlayerId === activePlayer.id);
+    // 2. If host has no connected clients, the host is playing alone/locally
+    if (networkMode === 'host' && (!clientConnections || clientConnections.length === 0)) {
+      return true;
     }
-    return false;
+
+    const activePlayer = getActivePlayer();
+    if (!activePlayer) return true;
+
+    const activeId = Number(activePlayer.id);
+
+    // 3. Resolve myPlayerId reliably: variable -> sessionStorage -> localStorage
+    let myId = (myPlayerId !== null && myPlayerId !== undefined) ? Number(myPlayerId) : null;
+    if (myId === null || isNaN(myId)) {
+      try {
+        const sess = sessionStorage.getItem('venture_my_player_id');
+        if (sess) myId = Number(sess);
+      } catch(e){}
+    }
+    if (myId === null || isNaN(myId)) {
+      try {
+        const stored = localStorage.getItem('venture_my_player_id');
+        if (stored) myId = Number(stored);
+      } catch(e){}
+    }
+
+    if ((myId === null || isNaN(myId)) && networkMode === 'host') {
+      myId = Number(turnOrder[0] || 1);
+      myPlayerId = myId;
+      try {
+        sessionStorage.setItem('venture_my_player_id', String(myId));
+        localStorage.setItem('venture_my_player_id', String(myId));
+      } catch(e){}
+    }
+
+    if (myId === null || isNaN(myId)) {
+      // If client hasn't claimed a slot yet, default to active player so they aren't locked
+      return true;
+    }
+
+    myPlayerId = myId;
+    return myId === activeId;
   }
 
   // Minecraft-style live player presence bar in game view
@@ -3155,11 +3229,11 @@
       let roleLabel = '';
 
       if (networkMode === 'host') {
-        if (p.id === myPlayerId) {
+        if (Number(p.id) === Number(myPlayerId)) {
           isOnline = true;
           roleLabel = '👑 میزبان';
         } else {
-          const clientConn = clientConnections.find(c => c.claimedPlayerId === p.id && c.open);
+          const clientConn = clientConnections.find(c => Number(c.claimedPlayerId) === Number(p.id) && c.open);
           if (clientConn) {
             isOnline = true;
             roleLabel = '🟢 آنلاین';
@@ -3169,10 +3243,10 @@
           }
         }
       } else if (networkMode === 'client') {
-        if (p.id === myPlayerId) {
+        if (Number(p.id) === Number(myPlayerId)) {
           isOnline = true;
           roleLabel = 'شما (🟢)';
-        } else if (p.id === 1) {
+        } else if (Number(p.id) === 1) {
           isOnline = !!(hostConnection && hostConnection.open);
           roleLabel = '👑 میزبان';
         } else {
@@ -3195,8 +3269,8 @@
   function updateClientLobbyList() {
     if (!clientLobbyPlayersList) return;
     clientLobbyPlayersList.innerHTML = players.map(p => {
-      const isMe = (p.id === myPlayerId);
-      const isHost = (p.id === 1);
+      const isMe = (Number(p.id) === Number(myPlayerId));
+      const isHost = (Number(p.id) === 1);
       return `
         <div class="p-2 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between text-xs">
           <div class="flex items-center gap-2">
@@ -3224,7 +3298,7 @@
       if (turnStatusBanner) {
         turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-active';
         if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🎲';
-        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است! روی صفحه یا دکمه پرتاب تاس کلیک کنید.`;
+        if (turnStatusBannerText) turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است! تمام گزینه‌ها فعال هستند.`;
       }
       if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
       if (btnRollDice) {
@@ -3236,24 +3310,26 @@
         btnEndTurn.disabled = false;
       }
       if (btnManualLoan) {
-        btnManualLoan.classList.remove('is-locked');
+        btnManualLoan.classList.remove('is-locked', 'pointer-events-none', 'opacity-40');
         btnManualLoan.removeAttribute('disabled');
       }
       atmActionButtons.forEach(btn => {
-        btn.classList.remove('is-locked');
+        btn.classList.remove('is-locked', 'pointer-events-none', 'opacity-40');
         btn.removeAttribute('disabled');
       });
       propertyActionButtons.forEach(btn => {
-        btn.classList.remove('is-locked');
+        btn.classList.remove('is-locked', 'pointer-events-none', 'opacity-40');
         btn.removeAttribute('disabled');
       });
       return;
     }
 
-    if (gameMyPlayerBadge && gameMyPlayerName && myPlayerId) {
+    const resolvedMyId = myPlayerId !== null && myPlayerId !== undefined ? Number(myPlayerId) : (networkMode === 'host' ? Number(turnOrder[0] || 1) : null);
+
+    if (gameMyPlayerBadge && gameMyPlayerName && resolvedMyId) {
       gameMyPlayerBadge.classList.remove('hidden');
       gameMyPlayerBadge.classList.add('flex');
-      const me = players.find(p => p.id === myPlayerId);
+      const me = players.find(p => Number(p.id) === resolvedMyId);
       if (me) {
         gameMyPlayerName.textContent = me.name;
         gameMyPlayerName.style.backgroundColor = me.color;
@@ -3275,50 +3351,39 @@
     if (myTurn) {
       if (turnStatusBanner) {
         turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-active';
-        if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🎲';
+        if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '🟢';
         if (turnStatusBannerText) {
-          turnStatusBannerText.innerHTML = `<span class="animate-pulse">🟢</span> <strong>نوبت شماست (${activePlayer.name})!</strong> تمام گزینه‌ها فعال هستند. پس از اتمام نوبت، روی اسم نفر بعدی کلیک کنید.`;
+          turnStatusBannerText.innerHTML = `<span class="animate-pulse">🟢</span> <strong>نوبت شماست (${activePlayer.name})!</strong> تمام دکمه‌ها و گزینه‌ها برای شما فعال هستند. پس از اتمام کارهایتان، روی دکمه «تحویل خودپرداز» یا روی اسم نفر بعدی کلیک کنید.`;
         }
       }
 
       // Unlock manual loan button in header
       if (btnManualLoan) {
-        btnManualLoan.classList.remove('is-locked');
+        btnManualLoan.classList.remove('is-locked', 'pointer-events-none', 'opacity-40');
         btnManualLoan.removeAttribute('disabled');
       }
 
       // Unlock all ATM action buttons
       atmActionButtons.forEach(btn => {
-        btn.classList.remove('is-locked');
+        btn.classList.remove('is-locked', 'pointer-events-none', 'opacity-40');
         btn.removeAttribute('disabled');
       });
 
       // Unlock all property market action buttons
       propertyActionButtons.forEach(btn => {
-        btn.classList.remove('is-locked');
+        btn.classList.remove('is-locked', 'pointer-events-none', 'opacity-40');
         btn.removeAttribute('disabled');
       });
 
-      if (!diceRolled) {
-        if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
-        if (btnRollDice) {
-          btnRollDice.disabled = false;
-          btnRollDice.classList.remove('opacity-50', 'pointer-events-none', 'is-locked');
-        }
-        if (btnEndTurn) {
-          btnEndTurn.disabled = true;
-          btnEndTurn.classList.add('opacity-50', 'pointer-events-none');
-        }
-      } else {
-        if (diceArea) diceArea.classList.add('pointer-events-none', 'opacity-50');
-        if (btnRollDice) {
-          btnRollDice.disabled = true;
-          btnRollDice.classList.add('opacity-50', 'pointer-events-none');
-        }
-        if (btnEndTurn) {
-          btnEndTurn.disabled = false;
-          btnEndTurn.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
-        }
+      // Always unlock btnEndTurn when it's my turn
+      if (btnEndTurn) {
+        btnEndTurn.disabled = false;
+        btnEndTurn.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+      }
+      if (diceArea) diceArea.classList.remove('pointer-events-none', 'opacity-50', 'is-locked');
+      if (btnRollDice) {
+        btnRollDice.disabled = false;
+        btnRollDice.classList.remove('opacity-50', 'pointer-events-none', 'is-locked');
       }
     } else {
       // Not my turn: gray out everything!
@@ -3326,7 +3391,14 @@
         turnStatusBanner.className = 'mt-3 p-3 rounded-2xl border text-center text-sm font-black transition-all duration-300 shadow-lg turn-banner-waiting';
         if (turnStatusBannerIcon) turnStatusBannerIcon.textContent = '⏳';
         if (turnStatusBannerText) {
-          turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است... تمامی دکمه‌ها غیرفعال (گری‌اوت) هستند تا نوبت به شما برسد.`;
+          turnStatusBannerText.innerHTML = `نوبت <strong style="color: ${activePlayer.color};">${activePlayer.name}</strong> است... تمامی دکمه‌ها غیرفعال (گری‌اوت) هستند تا نوبت به شما برسد. <button id="btnClaimActiveTurnHelp" type="button" class="text-xs text-amber-300 underline font-bold mr-1 cursor-pointer hover:text-amber-200">اگر شما ${activePlayer.name} هستید، اینجا کلیک کنید تا قفل باز شود 👈</button>`;
+          const claimHelp = document.getElementById('btnClaimActiveTurnHelp');
+          if (claimHelp) {
+            claimHelp.onclick = (e) => {
+              e.stopPropagation();
+              setDevicePlayerIdentity(activePlayer.id);
+            };
+          }
         }
       }
 
@@ -3413,10 +3485,23 @@
 
   function sendClientAction(actionName, payload = {}) {
     if (networkMode !== 'client' || !hostConnection || !hostConnection.open) return;
+    let senderId = myPlayerId;
+    if (senderId === null || senderId === undefined || isNaN(senderId)) {
+      try {
+        const sess = sessionStorage.getItem('venture_my_player_id');
+        if (sess) senderId = Number(sess);
+      } catch(e){}
+    }
+    if (senderId === null || senderId === undefined || isNaN(senderId)) {
+      try {
+        const stored = localStorage.getItem('venture_my_player_id');
+        if (stored) senderId = Number(stored);
+      } catch(e){}
+    }
     hostConnection.send({
       type: 'CLIENT_ACTION',
       action: actionName,
-      playerId: myPlayerId,
+      playerId: Number(senderId || 1),
       payload
     });
   }
@@ -3558,14 +3643,15 @@
 
     if (data.type === 'CLAIM_PLAYER') {
       // Find unassigned player or assigned
-      let pId = data.playerId;
+      let pId = data.playerId ? Number(data.playerId) : null;
       if (!pId) {
-        const freePlayer = players.find(p => p.id !== myPlayerId && !clientConnections.some(c => c !== conn && c.claimedPlayerId === p.id));
+        const freePlayer = players.find(p => Number(p.id) !== Number(myPlayerId) && !clientConnections.some(c => c !== conn && Number(c.claimedPlayerId) === Number(p.id)));
         pId = freePlayer ? freePlayer.id : (clientConnections.indexOf(conn) + 2);
       }
+      pId = Number(pId);
       conn.claimedPlayerId = pId;
       const customName = (data.customName || data.deviceName || '').trim();
-      const p = players.find(x => x.id === pId);
+      const p = players.find(x => Number(x.id) === Number(pId));
       if (p) {
         if (customName) {
           p.name = customName;
@@ -3587,7 +3673,7 @@
         type: 'CLAIM_CONFIRMED',
         playerId: pId,
         playerName: p ? p.name : '',
-        hostName: players.find(x => x.id === myPlayerId)?.name || 'میزبان'
+        hostName: players.find(x => Number(x.id) === Number(myPlayerId))?.name || 'میزبان'
       });
 
       if (gameStarted) {
@@ -3613,13 +3699,13 @@
       'UNMORTGAGE', 'SELL', 'END_TURN'
     ];
 
-    if (turnRestrictedActions.includes(action) && pId !== activePlayer.id) {
+    if (turnRestrictedActions.includes(action) && Number(pId) !== Number(activePlayer.id)) {
       console.warn(`Action ${action} rejected: player ${pId} is not active player (${activePlayer.id})`);
       return;
     }
 
     const senderId = payload.playerId || payload.buyerId || payload.payerId || pId;
-    const actingPlayer = players.find(p => p.id === senderId) || activePlayer;
+    const actingPlayer = players.find(p => Number(p.id) === Number(senderId)) || activePlayer;
     if (!actingPlayer) return;
 
     if (action === 'PASS_GO') {
@@ -3644,7 +3730,7 @@
         broadcastGameState();
       }
     } else if (action === 'ATM_TRANSFER') {
-      const target = players.find(p => p.id === payload.targetId);
+      const target = players.find(p => Number(p.id) === Number(payload.targetId));
       const amount = Math.max(0, parseInt(payload.amount, 10) || 0);
       if (target && amount > 0 && actingPlayer.cash >= amount) {
         actingPlayer.cash -= amount;
@@ -3656,9 +3742,9 @@
       }
     } else if (action === 'SWITCH_PLAYER') {
       const activeP = getActivePlayer();
-      if (pId === activeP.id) {
-        const targetId = payload.targetPlayerId || payload.playerId;
-        const targetIndex = turnOrder.indexOf(targetId);
+      if (Number(pId) === Number(activeP.id)) {
+        const targetId = Number(payload.targetPlayerId || payload.playerId);
+        const targetIndex = turnOrder.map(Number).indexOf(targetId);
         if (targetIndex !== -1 && targetIndex !== currentTurnIndex) {
           const prevName = activeP.name;
           currentTurnIndex = targetIndex;
@@ -3848,7 +3934,11 @@
         updateGamePresenceBar();
       }
     } else if (data.type === 'CLAIM_CONFIRMED') {
-      myPlayerId = data.playerId;
+      myPlayerId = Number(data.playerId);
+      try {
+        sessionStorage.setItem('venture_my_player_id', String(myPlayerId));
+        localStorage.setItem('venture_my_player_id', String(myPlayerId));
+      } catch(e){}
       if (clientAssignedPlayerBadge) {
         clientAssignedPlayerBadge.textContent = `${data.playerName} (بازیکن ${data.playerId})`;
       }
@@ -3856,6 +3946,8 @@
         clientHostNameText.textContent = data.hostName || 'میزبان';
       }
       updateClientLobbyList();
+      updateActivePlayerDisplay();
+      updateTurnControlsUI();
       showToast(`شما با موفقیت به عنوان «${data.playerName}» ثبت شدید!`, '🎮');
     } else if (data.type === 'GAME_START') {
       applySyncedGameState(data.state);
@@ -4038,6 +4130,16 @@
         }
         showToast(`شما به عنوان "${p?.name || 'بازیکن'}" ثبت شدید. منتظر شروع بازی باشید!`, '🎉');
         joinStatusText.innerHTML = `<span>🎮</span><span>شما به عنوان <strong>${p?.name || ''}</strong> ثبت شدید!</span>`;
+      });
+    }
+
+    if (gameMyPlayerBadge) {
+      gameMyPlayerBadge.addEventListener('click', () => {
+        if (!players || players.length === 0) return;
+        const resolvedId = myPlayerId !== null && myPlayerId !== undefined ? Number(myPlayerId) : 1;
+        const curIdx = players.findIndex(p => Number(p.id) === resolvedId);
+        const nextIdx = (curIdx + 1) % players.length;
+        setDevicePlayerIdentity(players[nextIdx].id);
       });
     }
 
