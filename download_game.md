@@ -10,11 +10,13 @@
 
 ### روش‌های دریافت و اجرای مستقیم فایل:
 
-1. **دانلود مستقیم از طریق سرور محلی مرورگر:**  
-   [http://localhost:8000/venture_game.html](http://localhost:8000/venture_game.html)
+1. **لینک مستقیم و امن برای گوشی موبایل (بدون نیاز به نصب):**  
+   [https://enlings.taghs.ir/venture_game.html](https://enlings.taghs.ir/venture_game.html)  
+   (یا لینک کوتاه: [https://enlings.taghs.ir/game.html](https://enlings.taghs.ir/game.html))
 
 2. **مسیر مستقیم فایل در سیستم:**  
-   [venture_game.html](file:///home/zara/.t3/projects/mahdi-game/venture_game.html)
+   [venture_game.html](file:///home/zara/.t3/projects/mahdi-game/venture_game.html)  
+   یا در پوشه دانلودها: [venture_game.html](file:///home/zara/Downloads/venture_game.html)
 
 3. **دکمه درون‌برنامه‌ای:**  
    در گوشه بالای صفحه اول و صفحه بازی، دکمه **«📥 دانلود مستقیم بازی»** تعبیه شده است که فایل را مستقیماً روی سیستم ذخیره می‌کند.

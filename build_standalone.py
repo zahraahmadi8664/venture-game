@@ -83,6 +83,13 @@ def build():
         shutil.copy2(out_file, os.path.join(dl_dir, "venture_game.html"))
         print(f"Copied to {os.path.join(dl_dir, 'venture_game.html')}")
 
+    # Copy to web public dist directory if available
+    web_dist_dir = os.path.expanduser("~/Students-Dashboard-App/dist")
+    if os.path.exists(web_dist_dir):
+        shutil.copy2(out_file, os.path.join(web_dist_dir, "venture_game.html"))
+        shutil.copy2(out_file, os.path.join(web_dist_dir, "game.html"))
+        print(f"Copied to web dist: {web_dist_dir}")
+
     print(f"venture_game.html generated successfully ({len(html)} bytes).")
 
 if __name__ == "__main__":
