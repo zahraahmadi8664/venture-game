@@ -243,6 +243,25 @@
   const cardEventDesc = document.getElementById('cardEventDesc');
   const btnCloseCardModal = document.getElementById('btnCloseCardModal');
 
+  // Fortune Wheel Elements (گردونه شانس)
+  const modalChanceWheel = document.getElementById('modalChanceWheel');
+  const btnCloseChanceWheel = document.getElementById('btnCloseChanceWheel');
+  const chanceWheelSubtitle = document.getElementById('chanceWheelSubtitle');
+  const chanceWheelTitle = document.getElementById('chanceWheelTitle');
+  const chanceWheelPrompt = document.getElementById('chanceWheelPrompt');
+  const wheelPointer = document.getElementById('wheelPointer');
+  const chanceWheelCanvas = document.getElementById('chanceWheelCanvas');
+  const wheelCenterHub = document.getElementById('wheelCenterHub');
+  const wheelConfettiCanvas = document.getElementById('wheelConfettiCanvas');
+  const chanceWheelResultBox = document.getElementById('chanceWheelResultBox');
+  const chanceResultBadge = document.getElementById('chanceResultBadge');
+  const chanceResultCategory = document.getElementById('chanceResultCategory');
+  const chanceResultTitle = document.getElementById('chanceResultTitle');
+  const chanceResultDesc = document.getElementById('chanceResultDesc');
+  const btnClaimChanceResult = document.getElementById('btnClaimChanceResult');
+  const chanceWheelActionArea = document.getElementById('chanceWheelActionArea');
+  const btnSpinWheel = document.getElementById('btnSpinWheel');
+
   const modalRentPayment = document.getElementById('modalRentPayment');
   const rentLandName = document.getElementById('rentLandName');
   const rentOwnerName = document.getElementById('rentOwnerName');
@@ -1324,16 +1343,16 @@
     });
   }
 
-  // CHANCE & LUCK ACTION
+  // CHANCE & LUCK ACTION (گردونه شانس)
   if (btnDrawCardAction) {
     btnDrawCardAction.addEventListener('click', () => {
       const player = getActivePlayer();
       if (!player) return;
-      if (Math.random() < 0.5) {
-        handleChanceEvent(player);
-      } else {
-        handleLuckEvent(player);
+      if (networkMode !== 'offline' && !isMyTurnToAct()) {
+        showToast('فقط در نوبت خود می‌توانید گردونه شانس را باز کنید.', '⏳');
+        return;
       }
+      openChanceWheelModal(player, Math.random() < 0.5 ? 'chance' : 'luck');
     });
   }
 
@@ -1462,11 +1481,11 @@
     }
     // 2. Chance Tile
     else if (tile.type === 'chance') {
-      handleChanceEvent(player);
+      openChanceWheelModal(player, 'chance');
     }
     // 3. Luck Tile
     else if (tile.type === 'luck') {
-      handleLuckEvent(player);
+      openChanceWheelModal(player, 'luck');
     }
     // 4. Go To Jail Tile
     else if (tile.type === 'gotojail') {
@@ -2008,72 +2027,414 @@
   });
 
   // ----------------------------------------------------
-  // 6. DYNAMIC & PROPORTIONAL CHANCE & LUCK CARDS
+  // 6. FORTUNE WHEEL SYSTEM (سیستم گردونه شانس و بخت و اقبال)
   // Requirement:
-  // "وقتی هم روی شانس میره یک چیز شانسی رندوم بهش بده که نسبت به پول استارتر و قیمت زمینها و آزاد شدن از زندان و غیره منطقی باشه"
+  // "وقتی یکی میره روی خونه شانس بهجای نشان دادن نتایج یعنی وقتی توی برنامه می زنیم روی دکمه شانس یه گردونه بیاد"
   // ----------------------------------------------------
-  function handleChanceEvent(player) {
-    const cards = window.GAME_DATA.generateProportionalChanceCards(startingCash, player);
-    const card = cards[Math.floor(Math.random() * cards.length)];
+  let currentWheelCards = [];
+  let currentWheelAngle = 0;
+  let isWheelSpinning = false;
+  let wheelPendingPlayer = null;
+  let wheelPendingCard = null;
+  let wheelAnimationId = null;
+  let lastTickedSlice = -1;
+  let confettiAnimationId = null;
+  let confettiParticles = [];
 
-    window.gameAudio.playCardDraw();
+  const WHEEL_PALETTE = [
+    { bg: '#f59e0b', stroke: '#d97706' }, // Amber
+    { bg: '#10b981', stroke: '#059669' }, // Emerald
+    { bg: '#ef4444', stroke: '#dc2626' }, // Red
+    { bg: '#06b6d4', stroke: '#0891b2' }, // Cyan
+    { bg: '#8b5cf6', stroke: '#7c3aed' }, // Purple
+    { bg: '#eab308', stroke: '#ca8a04' }, // Yellow
+    { bg: '#f97316', stroke: '#ea580c' }, // Orange
+    { bg: '#3b82f6', stroke: '#2563eb' }  // Blue
+  ];
 
-    cardEventBadge.textContent = '❓';
-    cardEventBadge.style.backgroundColor = '#dc2626';
-    cardEventCategory.textContent = 'کارت چنس (Chance)';
-    cardEventTitle.textContent = card.title;
-    cardEventDesc.textContent = card.desc;
+  function getCardIconAndLabel(card) {
+    if (!card) return { icon: '🎁', label: 'شانس' };
+    if (card.id === 'chance_jail_free') return { icon: '📜', label: 'آزادی زندان' };
+    if (card.id === 'chance_profit_market') return { icon: '📈', label: 'سود سهام' };
+    if (card.id === 'chance_repair_tax') return { icon: '🛠️', label: 'نوسازی املاک' };
+    if (card.id === 'chance_go_flight') return { icon: '✈️', label: 'پرواز به GO' };
+    if (card.id === 'chance_speeding_jail') return { icon: '🚨', label: 'دستور بازداشت' };
+    if (card.id === 'chance_bonus_award') return { icon: '🏆', label: 'جایزه تعالی' };
+    if (card.id === 'chance_audit_fee') return { icon: '📋', label: 'عوارض مالی' };
+    if (card.id === 'chance_move_3') return { icon: '🚀', label: '۳ خانه جلو' };
 
-    modalCardEvent.classList.remove('hidden');
+    // Luck cards
+    if (card.id === 'luck_jackpot') return { icon: '💰', label: 'جک‌پات ونچر' };
+    if (card.id === 'luck_dividend') return { icon: '💎', label: 'سود هلدینگ' };
+    if (card.id === 'luck_entrepreneur') return { icon: '🥇', label: 'کارآفرین برتر' };
+    if (card.id === 'luck_treasure') return { icon: '🎁', label: 'ارثیه خانوادگی' };
+    if (card.id === 'luck_lottery') return { icon: '🎟️', label: 'بلیت طلایی' };
+    if (card.id === 'luck_investor') return { icon: '🚀', label: 'سرمایه‌گذار' };
+    if (card.id === 'luck_city_grant') return { icon: '🏛️', label: 'یارانه نوسازی' };
+    if (card.id === 'luck_cashback') return { icon: '💳', label: 'کش‌بک بانک' };
 
-    // Execute effect
+    return { icon: '🎁', label: (card.title || 'رویداد').slice(0, 10) };
+  }
+
+  function drawChanceWheel() {
+    if (!chanceWheelCanvas) return;
+    const ctx = chanceWheelCanvas.getContext('2d');
+    const width = chanceWheelCanvas.width;
+    const height = chanceWheelCanvas.height;
+    const cx = width / 2;
+    const cy = height / 2;
+    const radius = width / 2 - 25; // ~315px
+
+    ctx.clearRect(0, 0, width, height);
+
+    const numSlices = currentWheelCards.length || 8;
+    const arc = (2 * Math.PI) / numSlices;
+
+    // Draw slices
+    for (let i = 0; i < numSlices; i++) {
+      const sliceAngle = currentWheelAngle + i * arc;
+      const card = currentWheelCards[i];
+      const { icon, label } = getCardIconAndLabel(card);
+      const color = WHEEL_PALETTE[i % WHEEL_PALETTE.length];
+
+      // Slice wedge
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, sliceAngle, sliceAngle + arc);
+      ctx.closePath();
+
+      // Wedge gradient for 3D luxury look
+      const grad = ctx.createRadialGradient(cx, cy, 30, cx, cy, radius);
+      grad.addColorStop(0, color.bg);
+      grad.addColorStop(0.85, color.bg);
+      grad.addColorStop(1, color.stroke);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Slice divider
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.stroke();
+
+      // Draw Icon & Label along the slice radius
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(sliceAngle + arc / 2);
+
+      // Icon (outer)
+      ctx.font = '34px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(icon, radius - 48, 0);
+
+      // Label (middle)
+      ctx.font = 'bold 22px Vazirmatn, Tahoma, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
+      ctx.shadowBlur = 8;
+      ctx.fillText(label, radius - 110, 0);
+
+      // If money card, display amount badge too!
+      if (card && typeof card.amount === 'number' && card.amount !== 0) {
+        ctx.font = 'bold 15px monospace';
+        ctx.fillStyle = card.amount > 0 ? '#bbf7d0' : '#fecaca';
+        ctx.fillText((card.amount > 0 ? '+' : '') + formatMoney(card.amount), radius - 175, 0);
+      }
+
+      ctx.restore();
+    }
+
+    // Outer golden rim
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = '#fef08a';
+    ctx.shadowColor = 'rgba(234, 179, 8, 0.8)';
+    ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Outer lights / bulbs
+    const bulbCount = 24;
+    for (let b = 0; b < bulbCount; b++) {
+      const bAngle = (b / bulbCount) * 2 * Math.PI + (currentWheelAngle * 0.5);
+      const bx = cx + (radius + 2) * Math.cos(bAngle);
+      const by = cy + (radius + 2) * Math.sin(bAngle);
+      const isLit = (b + Math.floor(currentWheelAngle * 4)) % 2 === 0;
+
+      ctx.beginPath();
+      ctx.arc(bx, by, 5, 0, 2 * Math.PI);
+      ctx.fillStyle = isLit ? '#ffffff' : '#fbbf24';
+      ctx.shadowColor = isLit ? '#ffffff' : '#f59e0b';
+      ctx.shadowBlur = isLit ? 8 : 3;
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // Center decorative inner ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, 46, 0, 2 * Math.PI);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#fef08a';
+    ctx.stroke();
+  }
+
+  function startConfettiCelebration() {
+    if (!wheelConfettiCanvas) return;
+    wheelConfettiCanvas.classList.remove('hidden');
+    const ctx = wheelConfettiCanvas.getContext('2d');
+    const w = wheelConfettiCanvas.width = 340;
+    const h = wheelConfettiCanvas.height = 340;
+
+    const colors = ['#f59e0b', '#10b981', '#ef4444', '#3b82f6', '#8b5cf6', '#ec4899', '#ffffff'];
+    confettiParticles = [];
+    for (let i = 0; i < 70; i++) {
+      const angle = Math.random() * 2 * Math.PI;
+      const speed = 2 + Math.random() * 6;
+      confettiParticles.push({
+        x: w / 2,
+        y: h / 2,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        size: 4 + Math.random() * 5,
+        rotation: Math.random() * 360,
+        vr: (Math.random() - 0.5) * 10,
+        alpha: 1,
+        gravity: 0.12
+      });
+    }
+
+    const startTime = performance.now();
+    function animateConfetti(now) {
+      const elapsed = now - startTime;
+      if (elapsed > 2800) {
+        wheelConfettiCanvas.classList.add('hidden');
+        return;
+      }
+      ctx.clearRect(0, 0, w, h);
+      confettiParticles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.gravity;
+        p.rotation += p.vr;
+        p.alpha = Math.max(0, 1 - elapsed / 2800);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+        ctx.restore();
+      });
+      confettiAnimationId = requestAnimationFrame(animateConfetti);
+    }
+    if (confettiAnimationId) cancelAnimationFrame(confettiAnimationId);
+    confettiAnimationId = requestAnimationFrame(animateConfetti);
+  }
+
+  function openChanceWheelModal(player, mode = 'chance') {
+    if (!modalChanceWheel) return;
+    wheelPendingPlayer = player;
+    wheelPendingCard = null;
+    isWheelSpinning = false;
+
+    if (mode === 'luck') {
+      currentWheelCards = window.GAME_DATA.generateProportionalLuckCards(startingCash);
+      if (chanceWheelSubtitle) chanceWheelSubtitle.textContent = 'کیسه طلا و بخت ونچر 💰';
+      if (chanceWheelTitle) chanceWheelTitle.innerHTML = '<span>گردونه شانس و جوایز طلایی</span> ✨';
+      if (chanceWheelPrompt) chanceWheelPrompt.textContent = `نوبت ${player.name}: گردونه را بچرخانید تا جایزه نقدی شما مشخص شود!`;
+    } else {
+      currentWheelCards = window.GAME_DATA.generateProportionalChanceCards(startingCash, player);
+      if (chanceWheelSubtitle) chanceWheelSubtitle.textContent = 'کارت چنس و شانس ونچر 🎡';
+      if (chanceWheelTitle) chanceWheelTitle.innerHTML = '<span>گردونه شانس و اتفاقات بازی</span> ✨';
+      if (chanceWheelPrompt) chanceWheelPrompt.textContent = `نوبت ${player.name}: روی گردونه کلیک کنید تا کارت رویداد شما قرعه‌کشی شود!`;
+    }
+
+    if (chanceWheelResultBox) chanceWheelResultBox.classList.add('hidden');
+    if (chanceWheelActionArea) chanceWheelActionArea.classList.remove('hidden');
+    if (btnSpinWheel) {
+      btnSpinWheel.disabled = false;
+      btnSpinWheel.classList.remove('opacity-50', 'pointer-events-none');
+    }
+
+    modalChanceWheel.classList.remove('hidden');
+    drawChanceWheel();
+  }
+
+  function spinChanceWheel() {
+    if (isWheelSpinning || !wheelPendingPlayer || currentWheelCards.length === 0) return;
+    if (networkMode !== 'offline' && !isMyTurnToAct()) {
+      showToast('فقط بازیکنی که نوبتش است می‌تواند گردونه را بچرخاند.', '⏳');
+      return;
+    }
+
+    isWheelSpinning = true;
+    if (btnSpinWheel) {
+      btnSpinWheel.disabled = true;
+      btnSpinWheel.classList.add('opacity-50', 'pointer-events-none');
+    }
+    if (chanceWheelResultBox) chanceWheelResultBox.classList.add('hidden');
+
+    const numSlices = currentWheelCards.length;
+    const sliceArc = (2 * Math.PI) / numSlices;
+
+    // Pick random winning card index
+    const winningIndex = Math.floor(Math.random() * numSlices);
+    const winningCard = currentWheelCards[winningIndex];
+    wheelPendingCard = winningCard;
+
+    const sliceCenter = (winningIndex + 0.5) * sliceArc;
+    const jitter = (Math.random() - 0.5) * (sliceArc * 0.6); // slight organic variation
+    const targetLocal = sliceCenter + jitter;
+    const finalAngleMod = ((1.5 * Math.PI - targetLocal) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+
+    const startAngle = currentWheelAngle;
+    const currentAngleMod = ((startAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    const extraRounds = (5 + Math.floor(Math.random() * 3)) * (2 * Math.PI); // 5 to 7 full rotations
+
+    let deltaAngle = (finalAngleMod - currentAngleMod);
+    if (deltaAngle < 0) deltaAngle += (2 * Math.PI);
+    const targetTotalAngle = startAngle + extraRounds + deltaAngle;
+
+    const duration = 4300; // 4.3 seconds
+    const startTime = performance.now();
+    lastTickedSlice = -1;
+
+    function animateWheel(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / duration);
+      // Quartic ease out
+      const ease = 1 - Math.pow(1 - progress, 4);
+
+      currentWheelAngle = startAngle + (targetTotalAngle - startAngle) * ease;
+      drawChanceWheel();
+
+      // Tick sound calculation
+      const currentSlice = Math.floor((((1.5 * Math.PI - (currentWheelAngle % (2 * Math.PI)) + 4 * Math.PI) % (2 * Math.PI)) / sliceArc)) % numSlices;
+      if (currentSlice !== lastTickedSlice) {
+        lastTickedSlice = currentSlice;
+        window.gameAudio.playWheelTick();
+        if (wheelPointer) {
+          wheelPointer.classList.add('tick');
+          setTimeout(() => { if (wheelPointer) wheelPointer.classList.remove('tick'); }, 60);
+        }
+      }
+
+      if (progress < 1) {
+        wheelAnimationId = requestAnimationFrame(animateWheel);
+      } else {
+        // Spin finished!
+        isWheelSpinning = false;
+        currentWheelAngle = targetTotalAngle;
+        drawChanceWheel();
+
+        window.gameAudio.playWheelWin();
+        startConfettiCelebration();
+
+        // Show winning card outcome
+        if (chanceWheelResultBox) {
+          chanceWheelResultBox.classList.remove('hidden');
+          const { icon } = getCardIconAndLabel(winningCard);
+          if (chanceResultBadge) chanceResultBadge.textContent = icon;
+          if (chanceResultCategory) chanceResultCategory.textContent = winningCard.category || 'کارت شانس';
+          if (chanceResultTitle) chanceResultTitle.textContent = winningCard.title;
+          if (chanceResultDesc) chanceResultDesc.textContent = winningCard.desc;
+        }
+        if (chanceWheelActionArea) chanceWheelActionArea.classList.add('hidden');
+      }
+    }
+
+    if (wheelAnimationId) cancelAnimationFrame(wheelAnimationId);
+    wheelAnimationId = requestAnimationFrame(animateWheel);
+  }
+
+  function claimChanceWheelOutcome() {
+    if (wheelPendingPlayer && wheelPendingCard) {
+      executeCardEffect(wheelPendingPlayer, wheelPendingCard);
+    }
+    if (modalChanceWheel) modalChanceWheel.classList.add('hidden');
+    wheelPendingPlayer = null;
+    wheelPendingCard = null;
+  }
+
+  function executeCardEffect(player, card) {
+    if (!player || !card) return;
+
     if (card.type === 'jail_free_card') {
       player.jailCards = (player.jailCards || 0) + 1;
-      addGameLog(`📜 ${player.name} یک "کارت آزادی از زندان" دریافت کرد! (کل کارت‌ها: ${player.jailCards})`, true);
+      addGameLog(`📜 ${player.name} از گردونه شانس یک "کارت آزادی از زندان" دریافت کرد! (کل کارت‌ها: ${player.jailCards})`, true);
+      showToast(`${player.name} یک کارت آزادی از زندان دریافت کرد! 📜`, '📜');
     } else if (card.type === 'money') {
       player.cash += card.amount;
-      if (card.amount > 0) settlePlayerDebts(player);
-      addGameLog(`❓ رویداد چنس برای ${player.name}: ${card.title} (${card.amount >= 0 ? '+' : ''}${formatMoney(card.amount)})`);
+      if (card.amount > 0) {
+        settlePlayerDebts(player);
+        addGameLog(`🎉 گردونه شانس: ${card.title} برای ${player.name} (+${formatMoney(card.amount)})`, true);
+        showToast(`${player.name} برنده مبلغ ${formatMoney(card.amount)} شد! 💵`, '💵');
+      } else {
+        addGameLog(`⚠️ گردونه شانس: ${card.title} برای ${player.name} (${formatMoney(card.amount)})`);
+        showToast(`کسر ${formatMoney(Math.abs(card.amount))} از حساب ${player.name}`, '⚠️');
+      }
     } else if (card.type === 'move_to_go') {
       player.position = 0;
       handlePassGo(player);
       renderBoardTokens();
-      addGameLog(`🚀 رویداد چنس: ${player.name} مستقیماً به خط شروع (GO) پرواز کرد!`);
+      addGameLog(`🚀 گردونه شانس: ${player.name} مستقیماً به خط شروع (GO) پرواز کرد!`, true);
+      showToast(`${player.name} به خط شروع (GO) پرواز کرد! 🚀`, '🚀');
     } else if (card.type === 'go_to_jail') {
       handleGoToJail(player);
     } else if (card.type === 'move_forward') {
       const targetPos = (player.position + (card.steps || 3)) % 40;
       player.position = targetPos;
       renderBoardTokens();
-      addGameLog(`➡️ رویداد چنس: ${player.name} ۳ خانه به جلو حرکت کرد.`);
+      addGameLog(`➡️ گردونه شانس: ${player.name} ۳ خانه به جلو حرکت کرد.`);
+      showToast(`${player.name} ۳ خانه به جلو حرکت کرد! ➡️`, '➡️');
     }
 
     updateActivePlayerDisplay();
+
+    if (networkMode === 'host') {
+      broadcastGameState({ type: 'WHEEL_CARD_APPLIED', playerId: player.id, cardTitle: card.title });
+    } else if (networkMode === 'client') {
+      sendClientAction('APPLY_CHANCE_CARD', { card });
+    }
+  }
+
+  // Safe backward compatibility functions
+  function handleChanceEvent(player) {
+    openChanceWheelModal(player, 'chance');
   }
 
   function handleLuckEvent(player) {
-    const cards = window.GAME_DATA.generateProportionalLuckCards(startingCash);
-    const card = cards[Math.floor(Math.random() * cards.length)];
-
-    window.gameAudio.playCardDraw();
-
-    cardEventBadge.textContent = '💰';
-    cardEventBadge.style.backgroundColor = '#ea580c';
-    cardEventCategory.textContent = 'کیسه طلا و شانس (Luck)';
-    cardEventTitle.textContent = card.title;
-    cardEventDesc.textContent = card.desc;
-
-    modalCardEvent.classList.remove('hidden');
-
-    player.cash += card.amount;
-    if (card.amount > 0) settlePlayerDebts(player);
-    addGameLog(`💰 رویداد کیسه شانس: ${player.name} مبلغ ${formatMoney(card.amount)} جایزه گرفت!`, true);
-    updateActivePlayerDisplay();
+    openChanceWheelModal(player, 'luck');
   }
 
-  btnCloseCardModal.addEventListener('click', () => {
-    modalCardEvent.classList.add('hidden');
-  });
+  if (btnCloseChanceWheel) {
+    btnCloseChanceWheel.addEventListener('click', () => {
+      if (isWheelSpinning) return;
+      if (wheelPendingCard) {
+        claimChanceWheelOutcome();
+      } else {
+        if (modalChanceWheel) modalChanceWheel.classList.add('hidden');
+      }
+    });
+  }
+
+  if (btnSpinWheel) btnSpinWheel.addEventListener('click', spinChanceWheel);
+  if (wheelCenterHub) wheelCenterHub.addEventListener('click', spinChanceWheel);
+  if (chanceWheelCanvas) chanceWheelCanvas.addEventListener('click', spinChanceWheel);
+  if (btnClaimChanceResult) btnClaimChanceResult.addEventListener('click', claimChanceWheelOutcome);
+
+  if (btnCloseCardModal) {
+    btnCloseCardModal.addEventListener('click', () => {
+      modalCardEvent.classList.add('hidden');
+    });
+  }
 
   // ----------------------------------------------------
   // 7. BANKER & ASSETS OVERVIEW MODAL
@@ -3444,6 +3805,7 @@
       if (modalConfirmHotel) modalConfirmHotel.classList.add('hidden');
       if (modalNoMoney) modalNoMoney.classList.add('hidden');
       if (modalCardEvent) modalCardEvent.classList.add('hidden');
+      if (modalChanceWheel) modalChanceWheel.classList.add('hidden');
     }
   }
 
@@ -3696,7 +4058,7 @@
       'PASS_GO', 'ATM_DEPOSIT', 'ATM_WITHDRAW', 'ATM_TRANSFER',
       'SWITCH_PLAYER', 'BUY_LAND', 'BUY_HOUSES', 'BUY_HOTEL',
       'TAKE_LOAN', 'REPAY_LOAN', 'PASS_LAND', 'MORTGAGE',
-      'UNMORTGAGE', 'SELL', 'END_TURN'
+      'UNMORTGAGE', 'SELL', 'END_TURN', 'APPLY_CHANCE_CARD'
     ];
 
     if (turnRestrictedActions.includes(action) && Number(pId) !== Number(activePlayer.id)) {
@@ -3831,6 +4193,10 @@
       if (owner && tile && rentAmount > 0) {
         executeRentPayment(actingPlayer, owner, tile, rentAmount);
         broadcastGameState({ type: 'RENT_PAID' });
+      }
+    } else if (action === 'APPLY_CHANCE_CARD') {
+      if (payload.card) {
+        executeCardEffect(actingPlayer, payload.card);
       }
     } else if (action === 'END_TURN') {
       btnEndTurn.click();
@@ -4174,6 +4540,7 @@
     modalBuyHouses,
     modalBuyHotel,
     modalConfirmHotel,
+    modalChanceWheel,
     toastNotice,
     tileHighlight
   ].forEach(el => {

@@ -233,6 +233,10 @@ function generateProportionalLuckCards(startingCash) {
   const rewardBig = roundToThousands(startingCash * 0.12);
   const rewardMedium = roundToThousands(startingCash * 0.08);
   const rewardSmall = roundToThousands(startingCash * 0.05);
+  const rewardBonus = roundToThousands(startingCash * 0.07);
+  const rewardLottery = roundToThousands(startingCash * 0.10);
+  const rewardRentBonus = roundToThousands(startingCash * 0.06);
+  const rewardSurprise = roundToThousands(startingCash * 0.04);
 
   return [
     {
@@ -261,6 +265,34 @@ function generateProportionalLuckCards(startingCash) {
       title: 'کشف گنجینه و ارثیه خانوادگی 🎁',
       desc: `یک حساب سپرده راکد قدیمی با موجودی $${rewardSmall.toLocaleString('en-US')} کشف و به حسابتان اضافه شد.`,
       amount: rewardSmall,
+      type: 'money'
+    },
+    {
+      id: 'luck_lottery',
+      title: 'بلیت برنده بخت‌آزمایی ونچر 🎟️',
+      desc: `شماره بلیت شانس شما در قرعه‌کشی هفتگی بانک ونچر درآمد! جایزه نقدی $${rewardLottery.toLocaleString('en-US')} به شما تعلق گرفت.`,
+      amount: rewardLottery,
+      type: 'money'
+    },
+    {
+      id: 'luck_investor',
+      title: 'جذب سرمایه‌گذار فرشته 🚀',
+      desc: `یک حامی ثروتمند برای توسعه کسب‌وکارتان مبلغ $${rewardBonus.toLocaleString('en-US')} هدیه بدون بازپرداخت به شما اعطا کرد.`,
+      amount: rewardBonus,
+      type: 'money'
+    },
+    {
+      id: 'luck_city_grant',
+      title: 'یارانه نوسازی شهری ونچر 🏛️',
+      desc: `شورای شهر ونچر بابت توسعه گردشگری، یارانه بلاعوض $${rewardRentBonus.toLocaleString('en-US')} به حساب شما واریز کرد.`,
+      amount: rewardRentBonus,
+      type: 'money'
+    },
+    {
+      id: 'luck_cashback',
+      title: 'کش‌بک و پاداش تراکنش‌های بانکی 💳',
+      desc: `به پاس گردش مالی بالا، بانک ونچر مبلغ $${rewardSurprise.toLocaleString('en-US')} کش‌بک نقدی به حسابتان برگرداند.`,
+      amount: rewardSurprise,
       type: 'money'
     }
   ];

@@ -928,6 +928,91 @@
     </div>
   </div>
 
+  <!-- گردونه شانس و کارت‌های چنس (FORTUNE WHEEL MODAL) -->
+  <div id="modalChanceWheel" class="modal-overlay hidden">
+    <div class="glass-panel max-w-md w-full rounded-3xl p-5 sm:p-6 text-center border-2 border-amber-500/50 shadow-2xl bg-gradient-to-b from-slate-900 via-slate-950 to-indigo-950/95 relative overflow-hidden">
+      
+      <!-- Close Button -->
+      <button id="btnCloseChanceWheel" type="button" class="absolute top-4 left-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-sm font-bold transition z-30 cursor-pointer" title="بستن">
+        ✕
+      </button>
+
+      <!-- Header -->
+      <div class="mb-3">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-black shadow-sm mb-1.5">
+          <span>🎡</span>
+          <span id="chanceWheelSubtitle">گردونه شانس ونچر</span>
+        </div>
+        <h3 id="chanceWheelTitle" class="text-xl sm:text-2xl font-black text-white flex items-center justify-center gap-2">
+          <span>گردونه بخت و اقبال</span>
+          <span>✨</span>
+        </h3>
+        <p id="chanceWheelPrompt" class="text-xs text-slate-400 mt-1">
+          روی مرکز گردونه یا دکمه زیر کلیک کنید تا شانس خود را امتحان کنید!
+        </p>
+      </div>
+
+      <!-- Wheel Visual Container -->
+      <div class="wheel-wrapper my-2 relative">
+        <div class="wheel-rim-glow"></div>
+        
+        <!-- Top Pointer Needle -->
+        <div id="wheelPointer" class="wheel-pointer">
+          <svg viewBox="0 0 34 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M17 42L4 10C2 5 6 0 11 0H23C28 0 32 5 30 10L17 42Z" fill="url(#pointerGoldGrad)" stroke="#fef08a" stroke-width="2"/>
+            <circle cx="17" cy="11" r="5" fill="#dc2626" stroke="#fef08a" stroke-width="1.5"/>
+            <defs>
+              <linearGradient id="pointerGoldGrad" x1="4" y1="0" x2="30" y2="42" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#fef08a"/>
+                <stop offset="0.5" stop-color="#eab308"/>
+                <stop offset="1" stop-color="#a16207"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        <!-- Wheel Canvas -->
+        <canvas id="chanceWheelCanvas" width="680" height="680" class="w-full h-full rounded-full cursor-pointer transition-transform"></canvas>
+
+        <!-- Center Spin Button Hub -->
+        <div id="wheelCenterHub" class="wheel-center-hub" title="کلیک جهت چرخاندن!">
+          <span class="text-xl">🎯</span>
+          <span class="text-[10px] font-black text-amber-950 uppercase tracking-tighter">بچرخان</span>
+        </div>
+
+        <!-- Confetti Canvas on Win -->
+        <canvas id="wheelConfettiCanvas" width="340" height="340" class="wheel-confetti-canvas hidden"></canvas>
+      </div>
+
+      <!-- Action & Result Box -->
+      <div id="chanceWheelResultBox" class="hidden mt-3 p-3.5 rounded-2xl bg-slate-900/90 border border-amber-500/40 text-right animate-fadeIn">
+        <div class="flex items-center gap-2 mb-1.5">
+          <span id="chanceResultBadge" class="text-2xl">🎁</span>
+          <div>
+            <div id="chanceResultCategory" class="text-[10px] font-bold text-amber-400 uppercase">نتیجه گردونه</div>
+            <h4 id="chanceResultTitle" class="text-base font-black text-white">جایزه</h4>
+          </div>
+        </div>
+        <p id="chanceResultDesc" class="text-xs text-slate-300 leading-relaxed mb-3">
+          توضیحات نتیجه
+        </p>
+        <button id="btnClaimChanceResult" type="button" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs shadow-lg shadow-emerald-600/30 transition transform active:scale-95 cursor-pointer">
+          دریافت و اعمال نتیجه 🎉
+        </button>
+      </div>
+
+      <!-- Bottom Spin Trigger Button -->
+      <div id="chanceWheelActionArea" class="mt-4">
+        <button id="btnSpinWheel" type="button" class="wheel-spin-btn w-full py-3.5 px-6 rounded-2xl text-slate-950 font-black text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer shadow-lg active:scale-95">
+          <span>🎡</span>
+          <span>چرخاندن گردونه شانس!</span>
+          <span>✨</span>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
   <div id="modalCardEvent" class="modal-overlay hidden">
     <div class="glass-panel max-w-sm w-full rounded-2xl p-6 text-center border shadow-2xl bg-slate-900" id="cardEventBorder">
       <div id="cardEventBadge" class="w-16 h-16 rounded-full mx-auto mb-3 flex items-center justify-center text-3xl">
