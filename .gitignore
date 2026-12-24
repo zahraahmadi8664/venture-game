@@ -3,3 +3,6 @@
 *.pid
 tailwind.min.js
 
+skills/
+.agents/
+.gemini/
